@@ -63,7 +63,7 @@ El ancho total de la hoja es `largo_del_lado × 5` y su alto es `largo_del_lado`
 5. **Guarda** con `save_asset()`:
    - Nativo en `assets/sprites/` para criaturas y objetos.
    - Nativo en `assets/ui/` para la interfaz.
-   - Vista previa `4x`/`8x` en `assets/preview/` con `NEAREST`.
+   - Vista previa `4x`/`8x` en `assets/preview/` (créala si no existe) con `NEAREST`.
 6. **Revisa la vista previa** y corrige contorno, contraste o legibilidad antes de integrar el asset en el juego.
 
 ## Uso del script
@@ -129,4 +129,4 @@ Para un objeto suelto usa `"kind": "still"` y `"size": 24` o `32`. Para UI, `"fo
 - [ ] 3–4 tonos por material, luz arriba-izquierda, sin gradientes ni antialiasing.
 - [ ] Objetos con alto contraste sobre el suelo; UI con bordes nítidos y texto legible.
 - [ ] Fondo transparente, alpha solo 0 o 255.
-- [ ] PNG nativo en `assets/sprites/` o `assets/ui/` y vista previa 4×/8× en `assets/preview/` con `NEAREST`.
+- [ ] PNG nativo en `assets/sprites/` o `assets/ui/` y vista previa 4×/8× en `assets/preview/` (créala si no existe) con `NEAREST`.
