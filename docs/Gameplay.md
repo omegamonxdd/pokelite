@@ -1,0 +1,64 @@
+# Gameplay
+
+Resumen de la run y de los sistemas que la sostienen. La estructura de plantillas, generación y render se documenta en `docs/Salas.md`.
+
+## Bucle de run
+
+Inicio de run (personaje, semilla y ranura) → piso Entrada → piso Sotobosque → salas conectadas de combate y tesoro → jefe de piso → escalera → victoria tras el último piso, o muerte. La navegación la orquesta `src/front/scenes/GameScene.ts`; el grafo sale de `src/back/core/dungeon/DungeonLayoutGenerator.ts` y los tiles de `src/back/core/dungeon/FloorGenerator.ts`; la escalera y la condición de descenso están en `src/back/core/progression/stairs.ts`.
+
+## Sistemas
+
+| Sistema | Qué hace | Archivo |
+| --- | --- | --- |
+| Combate de sala | Enemigos, jefes y trampas. Las puertas se bloquean hasta despejar la sala o usar una bomba; las trampas dañan pero no cuentan para el despeje. | `src/back/core/combat/RoomCombat.ts` |
+| Disparo y stats | Dirección de disparo y proyectiles con vida ligada al rango. `PlayerStats` es la fuente única para movimiento y disparo. | `src/back/core/combat/RoomCombat.ts`, `src/back/core/stats/baseStats.ts`, `src/back/core/stats/PlayerStats.ts` |
+| Vida por medias corazones | Corazones rojo, de alma, negro, eterno y roto. El daño consume negro, luego alma y luego rojo; consumir un corazón negro provoca una explosión y el roto reduce la capacidad. | `src/back/core/health/PlayerHealth.ts` |
+| Bombas | Colocarlas abre las puertas y revela recompensas ocultas; la explosión daña, rompe rocas y revela salas secretas. | `src/back/core/combat/RoomCombat.ts`, `src/back/core/combat/bombExplosion.ts` |
+| Activo y cartas | El activo solo se usa con las cargas llenas y golpea a toda la sala; la carta cura o entrega una carga. | `src/back/core/combat/RoomCombat.ts` |
+| Botín de sala | Nada, carta, moneda, corazón, llave, bomba o cofre. La suerte y la dificultad influyen; se hace una tirada por sala. | `src/back/core/loot/RoomClearReward.ts` |
+| Objetos pasivos | Catálogo por pools y categorías, con efectos de contenedor o de stats. La elección es determinista por semilla. | `src/back/core/items/itemCatalog.ts`, `src/back/core/items/applyItem.ts`, `src/back/core/items/pickItem.ts` |
+| Pedestal de jefe | Objeto del pool `boss` sin repetir, disponible solo tras despejar y persistido por sala. | `src/back/core/items/pickItem.ts`, `src/front/scenes/GameScene.ts` |
+| Jefes por pareja de pisos | Pool por pareja de pisos, exclusión del jefe ya visto en la pareja y fases de forma solo/cardumen. | `src/back/core/boss/bossCatalog.ts`, `src/back/core/boss/bossPhases.ts` |
+| Salas y pisos | Mapa conectado, tesoro del segundo piso con llave, escalera que desciende y victoria tras el último piso. | `src/front/scenes/GameScene.ts`, `src/back/core/dungeon/FloorGenerator.ts` |
+| HUD y opciones | Reloj, minimapa, pausa, cámara activa, HUD de hallazgos/objetos y audio. | `src/front/scenes/GameScene.ts`, `src/front/ui/GameHud.ts`, `src/back/services/SettingsService.ts` |
+| Semilla determinista | Pisos, botín y pedestales reproducibles; la run guarda la semilla. | `src/back/core/save/RunSave.ts`, `src/back/core/loot/RoomClearReward.ts`, `src/back/core/items/pickItem.ts` |
+
+## Contenido actual
+
+Solo se listan nombres; los valores concretos viven en `content/` y no se fijan en esta documentación.
+
+- **Personajes jugables:** Pichu (`content/characters/characters.json`).
+- **Jefes:** Wishiwashi y Pidgeot, pool `1-2` (`content/bosses/pools.json`, `content/enemies/enemies.json`).
+- **Enemigos:** familias Slime y Bicho, con variantes de Pradera y Sotobosque (`content/enemies/enemies.json`).
+- **Objetos:** HP UP, PROTEINA, CARBOHIDRATOS, PP UP, PAÑUELO ELECCIÓN y CINTA ELECCIÓN; pools `treasure` y `boss` (`content/items/items.json`).
+
+## Persistencia
+
+| Clave de `localStorage` | Contenido | Archivo |
+| --- | --- | --- |
+| `pokeisaac.slot.1`, `pokeisaac.slot.2`, `pokeisaac.slot.3` (respaldo `pokeisaac.save`) | Run en curso serializada. | `src/back/services/SaveSlotService.ts`, `src/back/core/save/RunSave.ts` |
+| `pokeisaac.settings` | Cámara activa, HUD de hallazgos, audio y HUD de objetos. | `src/back/services/SettingsService.ts` |
+| `pokeisaac.unlocks` | Logros, objetos, personajes y marcas de jefes finales. Los objetos base no cuentan. | `src/back/services/UnlockProgressService.ts`, `src/back/core/progress/RunMarks.ts` |
+| `pokeisaac.winStreak` | Victorias consecutivas. | `src/back/services/WinStreakService.ts` |
+
+`RunSave` guarda seed, personaje, piso, sala, salas visitadas, vida, stats, inventario, botín, jefes usados, pedestales, rocas, secretos, tiempo y puntuación de la run. `CONTINUAR` solo se habilita con un `runState` serializado; los pisos se regeneran desde la seed. Al morir o ganar se limpia la ranura, y la partida no se guarda frame a frame.
+
+## Controles
+
+| Acción | Tecla |
+| --- | --- |
+| Mover | WASD |
+| Disparar | Flechas |
+| Usar bomba | E |
+| Usar carta | Q |
+| Usar activo | ESPACIO |
+| Abrir mapa | TAB |
+| Pausa | ESC |
+
+En menús: flechas para navegar, ENTER o ESPACIO para confirmar y ESC para volver.
+
+## Pendientes no implementados
+
+- Los jefes finales `pradera-guardian`, `sotobosque-guardian` y `pokeisaac-final` solo existen como marcas previstas en `src/back/core/progress/RunMarks.ts`; no están en `content/enemies/enemies.json`.
+- `character.test` y `character.shadow` figuran en el catálogo de desbloqueos de `src/back/services/UnlockProgressService.ts`, pero `content/characters/characters.json` solo contiene a Pichu.
+- `trinket` está reservado y siempre es nulo: el sistema de trinkets no existe.

@@ -1,0 +1,75 @@
+# Sistema de salas
+
+Una sala nace como plantilla JSON, se valida al construir la librería, se instancia durante la generación del piso y se dibuja en pantalla. Esta página describe esa estructura; las mecánicas de combate y botín están en `docs/Gameplay.md`.
+
+## Pipeline
+
+| Etapa | Archivo | Responsabilidad |
+| --- | --- | --- |
+| 1. JSON | `content/rooms/*.json` y `src/back/core/rooms/bundledRooms.ts` | Las plantillas se recogen en build con `import.meta.glob`; no hay registro manual. |
+| 2. Validación | `src/back/core/rooms/validateRoomTemplate.ts` | `validateRoomTemplate` comprueba una plantilla; `validateRoomLibrary` añade la unicidad de ids. |
+| 3. Librería | `src/back/core/rooms/RoomLibrary.ts` | `RoomLibrary` es inmutable, lanza error si la validación falla, `query()` filtra y `pick()` elige ponderado por seed. |
+| 4. Generación | `src/back/core/dungeon/DungeonLayoutGenerator.ts`, `src/back/core/dungeon/FloorGenerator.ts` y `src/back/core/rooms/RoomInstance.ts` | El generador crea el grafo, talla el piso, elige plantilla y resuelve entidades. |
+| 5. Render | `src/back/core/rooms/RoomView.ts` | `expandTemplate` reparte grid, puertas y entidades por bandas; `createRoomView` calcula escala, offset y cámara. |
+
+`loadBundledRoomLibrary` construye la librería una sola vez y `generateFloor` la reutiliza. La validación ocurre al construir la librería: una plantilla inválida impide jugar, no se ignora en silencio.
+
+## Conceptos
+
+| Concepto | Definición |
+| --- | --- |
+| `shape` | Forma de tamaño fijo en `ROOM_SHAPE_SPECS` (`src/back/core/rooms/roomShapes.ts`). Las formas multicelda comparten un único muro en la costura. |
+| `grid` | Filas de `#` (pared) y `.` (suelo); una fila por unidad de `height` (`src/back/core/rooms/types.ts`). |
+| `doors` | `RoomDoorMask` por dirección. Cada `DoorSlot` tiene `index`, `allowed`, `edgeCell`, `forceOpen` y el derivado `autoBlocked` (`src/back/core/rooms/doorSlots.ts`). |
+| `entity` | `fixed` con `variant` o `random` con `group` y `options` ponderadas. Rocas y huecos bloquean el paso. |
+| `template` | `RoomTemplate` serializable: id, type, biome, floor, weight, shape, size, grid, doors, entities, `lockDoors` y `activeCharges`. |
+| id de sala | `template.id`, único en la librería. Al instanciar, cada entidad pasa a `roomId:entityId` (`src/back/core/rooms/RoomInstance.ts`). |
+| bioma / piso | `FloorIndex` 1 o 2; `BIOME_FLOOR` ata cada bioma a su piso (`src/back/core/rooms/types.ts`). El tema visual vive en `FLOOR_THEMES` (`src/back/core/dungeon/FloorGenerator.ts`). |
+
+| Forma | Tamaño |
+| --- | --- |
+| `1x1` | 15x9 |
+| `2x1` | 29x9 |
+| `1x2` | 15x17 |
+| `2x2` y `L` | 29x17 |
+| `thinH` | 15x5 |
+| `thinV` | 5x15 |
+| `corridor` | 5x14 |
+| `small` | 5x7 |
+
+La forma `L` recorta su cuadrante inferior derecho; es el único muro interior permitido. Las plantillas multicelda pueden guardarse en el bloque base o ya expandidas, pero el editor guarda el tamaño completo.
+
+## Invariantes de validación
+
+- El id no puede estar vacío, `weight` debe ser positivo y el bioma debe corresponder al `floor`.
+- `size` debe ser entero (mínimo 3) y compatible con la `shape`; el grid debe tener exactamente `height` filas de `width` caracteres y usar solo `#` o `.`.
+- No se admiten muros internos salvo el recorte de la `L`; la comprobación se repite sobre la vista expandida.
+- Cada puerta necesita un índice válido y único, y debe estar sobre un muro. Debe existir al menos una puerta permitida.
+- Todas las puertas permitidas deben ser alcanzables por flood-fill sin cruzar rocas ni huecos, tanto en la plantilla como en la vista expandida.
+- Las entidades necesitan id único, tipo conocido, estar dentro del grid y sobre suelo. Las `random` exigen `group` y opciones con variante no vacía y peso válido.
+- Una entidad sólida delante de una puerta la auto-bloquea salvo `forceOpen` o `noBlockDoors`.
+- Dos plantillas con el mismo id hacen fallar la librería (`duplicate-room-id`).
+
+## Cómo añadir una sala
+
+1. Copiar `content/rooms/normal-01.json` a `content/rooms/<id>.json` y asignar un `id` único.
+2. Elegir `shape` y `size` exactos en `src/back/core/rooms/roomShapes.ts`, y escribir `grid` y `doors` coherentes con esa forma.
+3. Añadir entidades `fixed` o `random`. `playerSpawn` solo se usa en plantillas `start`; ajustar `weight`, `lockDoors` y `activeCharges` si hace falta.
+4. Validar con `importTemplate` (`src/back/core/rooms/importTemplate.ts`) o abrir el editor. El glob incluye el archivo automáticamente; no hay que registrarlo.
+
+`RoomLibrary.query` excluye las plantillas `start` de la selección aleatoria salvo que se pida explícitamente ese tipo, así que la sala inicial no sale por sorteo.
+
+## Editor de salas
+
+El editor es una página de Vite independiente del juego. Se abre en `/editor.html` con `npm run dev`.
+
+- `tools/editor/editorState.ts` concentra el estado, undo/redo, importación y `exportTemplate`.
+- `tools/editor/main.ts` dibuja la interfaz, pinta grid, puertas y entidades, y conecta guardado y playtest.
+- `Guardar en content/rooms` envía `POST /__room-editor/save`; el endpoint está en `vite.config.ts`, escribe en `content/rooms/<archivo>.json` y rechaza ids repetidos. Solo existe en desarrollo y no se publica en `dist/`.
+- También se puede importar o exportar JSON y descargar el archivo localmente.
+- La validación es en vivo: con errores, guardar y playtest quedan deshabilitados.
+- `Playtest` guarda la plantilla en `localStorage` (`pokeisaac.playtest.template`) y abre `PlaytestScene` con `?playtest=1`. `BootScene` detecta el parámetro y salta los menús.
+
+## Nota conocida
+
+`pickRoomTemplate` en `src/back/core/dungeon/FloorGenerator.ts` relaja los filtros de tipo, forma y puertas por orden hasta llegar a `{}`. Si no existe una plantilla del tipo o la forma solicitada, una sala especial puede recaer en una normal. Es un fallback deliberado, no un fallo de validación.
