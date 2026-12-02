@@ -1,21 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { createRunState } from '../../src/core/combat/RoomCombat';
-import { getCharacterStats } from '../../src/core/characters/characterCatalog';
-import { BASE_STATS } from '../../src/core/stats/baseStats';
+import { createRunState } from '@back/core/combat/RoomCombat';
+import { getCharacterStats } from '@back/core/characters/characterCatalog';
+import { BASE_STATS } from '@back/core/stats/baseStats';
 import {
   BASE_PLAYER_STATS,
   formatStatsLines,
   formatStatValue,
   getPlayerStats,
   statPips,
-} from '../../src/core/stats/PlayerStats';
+} from '@back/core/stats/PlayerStats';
 import {
   damageToProjectileDamage,
   rangeToProjectileLife,
   shotSpeedToProjectileSpeed,
   speedToMoveSpeedPx,
   tearsToCooldownMs,
-} from '../../src/core/stats/baseStats';
+} from '@back/core/stats/baseStats';
 
 describe('PlayerStats (Found HUD)', () => {
   it('usa las mismas constantes base que el catálogo de personajes', () => {

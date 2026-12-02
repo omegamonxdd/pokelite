@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { createRunState } from '../../src/core/combat/RoomCombat';
-import { serializeRunState } from '../../src/core/save/RunSave';
+import { createRunState } from '@back/core/combat/RoomCombat';
+import { serializeRunState } from '@back/core/save/RunSave';
 import {
   hasResumableRun,
   SaveService,
   type StorageLike,
-} from '../../src/game/services/SaveService';
+} from '@back/services/SaveService';
 
 function memoryStorage(): StorageLike {
   const values = new Map<string, string>();

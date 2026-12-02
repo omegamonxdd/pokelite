@@ -18,13 +18,13 @@ import {
   type BombRewardSpawn,
   type CombatantSpawn,
   type Projectile,
-} from '../../src/core/combat/RoomCombat';
-import { totalHealth } from '../../src/core/health/PlayerHealth';
+} from '@back/core/combat/RoomCombat';
+import { totalHealth } from '@back/core/health/PlayerHealth';
 import {
   BASE_STATS,
   rangeToProjectileLife,
   tearsToCooldownMs,
-} from '../../src/core/stats/baseStats';
+} from '@back/core/stats/baseStats';
 
 const slime: CombatantSpawn = {
   id: 's:enemy-1',

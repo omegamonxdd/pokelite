@@ -18,8 +18,8 @@ import {
   validateCurrent,
   type EditorState,
   type EditorTool,
-} from '../../src/editor/editorState';
-import type { RoomTemplate } from '../../src/core/rooms/types';
+} from '@tools/editor/editorState';
+import type { RoomTemplate } from '@back/core/rooms/types';
 
 function baseTemplate(): RoomTemplate {
   return {

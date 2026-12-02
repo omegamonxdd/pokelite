@@ -9,7 +9,7 @@ import {
   normalizeHealth,
   totalHealth,
   MAX_TOTAL_HEALTH,
-} from '../../src/core/health/PlayerHealth';
+} from '@back/core/health/PlayerHealth';
 
 describe('PlayerHealth (Repentance)', () => {
   it('empieza con 3 contenedores rojos = 6 medias vidas', () => {

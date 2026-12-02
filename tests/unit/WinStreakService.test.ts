@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { WinStreakService } from '../../src/game/services/WinStreakService';
+import { WinStreakService } from '@back/services/WinStreakService';
 
 function memoryStorage() {
   const values = new Map<string, string>();

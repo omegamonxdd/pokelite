@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyItem } from '../../src/core/items/applyItem';
+import { applyItem } from '@back/core/items/applyItem';
 import {
   allItems,
   describeItem,
@@ -8,20 +8,20 @@ import {
   itemUnlockId,
   parseItemDefinition,
   type ItemDefinition,
-} from '../../src/core/items/itemCatalog';
+} from '@back/core/items/itemCatalog';
 import {
   bossPedestalItem,
   itemRng,
   pickBossItem,
   pickItem,
-} from '../../src/core/items/pickItem';
-import { POKE_ITEM_SLUGS } from '../../src/core/items/pokeItemSlugs';
-import { createRunState } from '../../src/core/combat/RoomCombat';
-import { MAX_TOTAL_HEALTH } from '../../src/core/health/PlayerHealth';
+} from '@back/core/items/pickItem';
+import { POKE_ITEM_SLUGS } from '@back/core/items/pokeItemSlugs';
+import { createRunState } from '@back/core/combat/RoomCombat';
+import { MAX_TOTAL_HEALTH } from '@back/core/health/PlayerHealth';
 import {
   BASE_UNLOCK_IDS,
   UNLOCK_CATALOG,
-} from '../../src/game/services/UnlockProgressService';
+} from '@back/services/UnlockProgressService';
 
 describe('catálogo de objetos pasivos', () => {
   it('carga los cuatro objetos base del pool de tesoro', () => {

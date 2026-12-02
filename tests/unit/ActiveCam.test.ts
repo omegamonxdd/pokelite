@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { activeCamTarget, approachCamera } from '../../src/core/camera/ActiveCam';
+import { activeCamTarget, approachCamera } from '@back/core/camera/ActiveCam';
 
 describe('ActiveCam (Fase 8)', () => {
   const large = { enabled: true, largeRoom: true, leadPx: 72 };

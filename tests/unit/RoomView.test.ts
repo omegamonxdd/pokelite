@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import boss from '../../content/rooms/boss-01.json';
-import large from '../../content/rooms/large-2x2-01.json';
-import normal from '../../content/rooms/normal-01.json';
+import boss from '@content/rooms/boss-01.json';
+import large from '@content/rooms/large-2x2-01.json';
+import normal from '@content/rooms/normal-01.json';
 import {
   cellCenter,
   createRoomView,
@@ -16,17 +16,17 @@ import {
   templateConnectionKeys,
   templateWithResolvedEntities,
   worldToCell,
-} from '../../src/core/rooms/RoomView';
+} from '@back/core/rooms/RoomView';
 import {
   ROOM_SHAPE_SPECS,
   buildShapeGrid,
   isLCutoutCell,
-} from '../../src/core/rooms/roomShapes';
-import type { ResolvedRoomEntity } from '../../src/core/rooms/RoomInstance';
-import { canonicalDoorSlots } from '../../src/core/rooms/doorSlots';
-import type { DoorDirection, RoomShape, RoomTemplate } from '../../src/core/rooms/types';
-import { applyShape, createEditorState } from '../../src/editor/editorState';
-import { GAME_HEIGHT, GAME_WIDTH } from '../../src/game/config/constants';
+} from '@back/core/rooms/roomShapes';
+import type { ResolvedRoomEntity } from '@back/core/rooms/RoomInstance';
+import { canonicalDoorSlots } from '@back/core/rooms/doorSlots';
+import type { DoorDirection, RoomShape, RoomTemplate } from '@back/core/rooms/types';
+import { applyShape, createEditorState } from '@tools/editor/editorState';
+import { GAME_HEIGHT, GAME_WIDTH } from '@back/config/constants';
 
 const normalTemplate = normal as unknown as RoomTemplate;
 const largeTemplate = large as unknown as RoomTemplate;

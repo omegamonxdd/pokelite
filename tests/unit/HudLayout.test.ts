@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { addBrokenHeart, createHealth, type HealthState } from '../../src/core/health/PlayerHealth';
+import { addBrokenHeart, createHealth, type HealthState } from '@back/core/health/PlayerHealth';
 import {
   bossBarFillWidth,
   HUD_LAYOUT,
   hudHeartIcons,
   hudHeartPosition,
-} from '../../src/game/ui/hudLayout';
+} from '@front/ui/hudLayout';
 
 describe('HudLayout', () => {
   it('coloca los corazones en dos filas de seis, como Repentance', () => {

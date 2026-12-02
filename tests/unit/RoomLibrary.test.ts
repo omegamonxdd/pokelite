@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { loadBundledRoomLibrary } from '../../src/core/rooms/bundledRooms';
-import { RoomLibrary } from '../../src/core/rooms/RoomLibrary';
-import { SeededRng } from '../../src/core/rng/SeededRng';
-import type { RoomTemplate } from '../../src/core/rooms/types';
+import { loadBundledRoomLibrary } from '@back/core/rooms/bundledRooms';
+import { RoomLibrary } from '@back/core/rooms/RoomLibrary';
+import { SeededRng } from '@back/core/rng/SeededRng';
+import type { RoomTemplate } from '@back/core/rooms/types';
 
 function makeTemplate(id: string, weight: number): RoomTemplate {
   return {

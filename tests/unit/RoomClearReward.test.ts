@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { createRunState } from '../../src/core/combat/RoomCombat';
-import { createHealth } from '../../src/core/health/PlayerHealth';
-import { SeededRng } from '../../src/core/rng/SeededRng';
+import { createRunState } from '@back/core/combat/RoomCombat';
+import { createHealth } from '@back/core/health/PlayerHealth';
+import { SeededRng } from '@back/core/rng/SeededRng';
 import {
   applyLootPickup,
   clampLuck,
@@ -12,7 +12,7 @@ import {
   rollRoomClearLoot,
   type LootPickup,
   type RewardTarget,
-} from '../../src/core/loot/RoomClearReward';
+} from '@back/core/loot/RoomClearReward';
 
 function rngWith(values: number[], chances: boolean[] = []): SeededRng {
   let next = 0;

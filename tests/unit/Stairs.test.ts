@@ -5,7 +5,7 @@ import {
   onStairs,
   stairsCell,
   type BossPedestalRoom,
-} from '../../src/core/progression/stairs';
+} from '@back/core/progression/stairs';
 
 const bossRoom: BossPedestalRoom = {
   size: { width: 15, height: 9 },

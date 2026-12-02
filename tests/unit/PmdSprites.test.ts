@@ -13,7 +13,7 @@ import {
   pmdAnimationTextureKey,
   pmdTextureKey,
   selectPmdAnimation,
-} from '../../src/game/config/pmdSprites';
+} from '@front/config/pmdSprites';
 
 const SAMPLE_XML = `
 <AnimData>
@@ -137,12 +137,12 @@ describe('PMD Collab', () => {
   });
 
   it('no queda cliente PokeAPI ni endpoints /pokemon en las escenas', () => {
-    expect(existsSync(resolve(process.cwd(), 'src/game/services/PokeApiService.ts'))).toBe(false);
+    expect(existsSync(resolve(process.cwd(), 'src/back/services/PokeApiService.ts'))).toBe(false);
     for (const file of [
-      'src/game/scenes/TitleScene.ts',
-      'src/game/scenes/CharacterSelectScene.ts',
-      'src/game/scenes/GameScene.ts',
-      'src/game/config/pmdSprites.ts',
+      'src/front/scenes/TitleScene.ts',
+      'src/front/scenes/CharacterSelectScene.ts',
+      'src/front/scenes/GameScene.ts',
+      'src/front/config/pmdSprites.ts',
     ]) {
       const source = readFileSync(resolve(process.cwd(), file), 'utf8');
       expect(source).not.toContain('PokeApiService');

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SeededRng } from '../../src/core/rng/SeededRng';
+import { SeededRng } from '@back/core/rng/SeededRng';
 
 describe('SeededRng', () => {
   it('reproduce la misma secuencia con el mismo seed', () => {

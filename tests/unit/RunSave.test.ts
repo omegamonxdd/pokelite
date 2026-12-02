@@ -6,14 +6,14 @@ import {
   createRunState,
   roomKey,
   type CombatantSpawn,
-} from '../../src/core/combat/RoomCombat';
+} from '@back/core/combat/RoomCombat';
 import {
   deserializeRunState,
   isSerializedRunState,
   newRunSeed,
   parseSeedText,
   serializeRunState,
-} from '../../src/core/save/RunSave';
+} from '@back/core/save/RunSave';
 
 const slime: CombatantSpawn = {
   id: 's:enemy-1',
@@ -112,7 +112,7 @@ describe('newRunSeed', () => {
 
   it('REINTENTAR no reenvía la seed de la run muerta', () => {
     const source = readFileSync(
-      resolve(process.cwd(), 'src/game/scenes/DeathScene.ts'),
+      resolve(process.cwd(), 'src/front/scenes/DeathScene.ts'),
       'utf8',
     );
     const start = source.indexOf("if (action === 'newGame')");

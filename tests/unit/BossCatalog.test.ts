@@ -5,8 +5,8 @@ import {
   bossPoolForFloor,
   pickBoss,
   sanitizeBossPools,
-} from '../../src/core/boss/bossCatalog';
-import { SeededRng } from '../../src/core/rng/SeededRng';
+} from '@back/core/boss/bossCatalog';
+import { SeededRng } from '@back/core/rng/SeededRng';
 
 describe('bossCatalog', () => {
   it('carga la pool 1-2 y la comparte entre ambos pisos', () => {

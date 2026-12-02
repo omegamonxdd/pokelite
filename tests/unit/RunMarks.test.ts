@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import type { StorageLike } from '../../src/game/services/SaveService';
+import type { StorageLike } from '@back/services/SaveService';
 import {
   FINAL_BOSS_MARKS,
   countMarks,
   formatMarks,
   formatMarksDetail,
   markForBoss,
-} from '../../src/core/progress/RunMarks';
-import { UnlockProgressService } from '../../src/game/services/UnlockProgressService';
+} from '@back/core/progress/RunMarks';
+import { UnlockProgressService } from '@back/services/UnlockProgressService';
 
 function memoryStorage(): StorageLike {
   const values = new Map<string, string>();

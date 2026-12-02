@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { allItems, isItemUnlocked } from '../../src/core/items/itemCatalog';
-import type { StorageLike } from '../../src/game/services/SaveService';
+import { allItems, isItemUnlocked } from '@back/core/items/itemCatalog';
+import type { StorageLike } from '@back/services/SaveService';
 import {
   BASE_UNLOCK_IDS,
   UnlockProgressService,
   type UnlockEntry,
-} from '../../src/game/services/UnlockProgressService';
+} from '@back/services/UnlockProgressService';
 
 function memoryStorage(): StorageLike {
   const values = new Map<string, string>();

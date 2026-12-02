@@ -3,7 +3,7 @@ import {
   controlHintText,
   controlHintsFit,
   FLOOR_CONTROL_HINTS,
-} from '../../src/game/ui/ControlHints';
+} from '@front/ui/ControlHints';
 
 describe('ControlHints', () => {
   it('cubre movimiento, disparo, activo, bomba y carta', () => {

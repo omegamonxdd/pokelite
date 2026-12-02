@@ -5,10 +5,10 @@ import {
   generateDungeonLayout,
   minimumDeadEnds,
   REQUIRED_DEAD_END_SPECIALS,
-} from '../../src/core/dungeon/DungeonLayoutGenerator';
-import { SeededRng } from '../../src/core/rng/SeededRng';
-import { roomConnectionKey } from '../../src/core/dungeon/FloorGenerator';
-import type { DungeonLayout, Position } from '../../src/core/dungeon/types';
+} from '@back/core/dungeon/DungeonLayoutGenerator';
+import { SeededRng } from '@back/core/rng/SeededRng';
+import { roomConnectionKey } from '@back/core/dungeon/FloorGenerator';
+import type { DungeonLayout, Position } from '@back/core/dungeon/types';
 
 function key(pos: Position): string {
   return `${pos.x},${pos.y}`;

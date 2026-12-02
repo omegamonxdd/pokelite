@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { effectiveBossSpeed, phaseForBoss } from '../../src/core/boss/bossPhases';
+import { effectiveBossSpeed, phaseForBoss } from '@back/core/boss/bossPhases';
 import {
   createRoomCombat,
   createRunState,
   updateRoomCombat,
   type Combatant,
-} from '../../src/core/combat/RoomCombat';
+} from '@back/core/combat/RoomCombat';
 
 function boss(overrides: Partial<Combatant> = {}): Combatant {
   return {

@@ -1,14 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { allItems, getItem } from '../../src/core/items/itemCatalog';
-import { itemSlug, itemSpriteUrl, ITEM_SPRITE_BASE } from '../../src/core/items/itemSpriteUrl';
+import { allItems, getItem } from '@back/core/items/itemCatalog';
+import { itemSlug, itemSpriteUrl, ITEM_SPRITE_BASE } from '@back/core/items/itemSpriteUrl';
 import {
   addItemIcon,
   hasItemTexture,
   itemTextureKey,
   loadItemTextures,
-} from '../../src/game/config/itemTextures';
+} from '@front/config/itemTextures';
 
 const BASE =
   'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items';
@@ -39,7 +39,7 @@ describe('URL directa de sprites de objeto', () => {
 
   it('no importa fetch, almacenamiento ni endpoints de datos', () => {
     const source = readFileSync(
-      resolve(process.cwd(), 'src/core/items/itemSpriteUrl.ts'),
+      resolve(process.cwd(), 'src/back/core/items/itemSpriteUrl.ts'),
       'utf8',
     );
     expect(source).not.toMatch(/\bfetch\s*\(/);

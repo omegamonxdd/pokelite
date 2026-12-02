@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { getCharacter, getAllCharacters } from '../../src/core/characters/characterCatalog';
-import { getEnemyStats } from '../../src/core/combat/RoomCombat';
+import { getCharacter, getAllCharacters } from '@back/core/characters/characterCatalog';
+import { getEnemyStats } from '@back/core/combat/RoomCombat';
 import {
   enemySpriteFolder,
   isSafeSpriteName,
   safeSpriteName,
-} from '../../src/core/sprites/spriteNames';
+} from '@back/core/sprites/spriteNames';
 
 describe('nombres seguros de sprites', () => {
   it('acepta minúsculas, números y guiones simples', () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MenuModel, type MenuOption } from '../../src/game/ui/MenuModel';
+import { MenuModel, type MenuOption } from '@front/ui/MenuModel';
 
 function options(): MenuOption[] {
   return [

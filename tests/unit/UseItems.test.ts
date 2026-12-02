@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_TOTAL_HEALTH } from '../../src/core/health/PlayerHealth';
+import { MAX_TOTAL_HEALTH } from '@back/core/health/PlayerHealth';
 import {
   ACTIVE_CHARGE_MAX,
   createRoomCombat,
@@ -9,7 +9,7 @@ import {
   useActiveItem,
   useCard,
   type CombatantSpawn,
-} from '../../src/core/combat/RoomCombat';
+} from '@back/core/combat/RoomCombat';
 
 const enemies: CombatantSpawn[] = [
   { id: 's:e1', kind: 'enemy', variant: 'slime-l1', x: 3, y: 3 },

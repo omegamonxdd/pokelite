@@ -7,7 +7,7 @@ import {
   setGlyphAtlas,
   type GlyphAtlas,
   type GlyphBitmap,
-} from '../../src/core/ui/pixelText';
+} from '@back/core/ui/pixelText';
 
 function glyph(rows: number[], advance = 2): GlyphBitmap {
   return Object.freeze({ rows: Object.freeze(rows), advance });

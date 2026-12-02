@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { combatSpawns } from '../../src/core/combat/RoomCombat';
+import { combatSpawns } from '@back/core/combat/RoomCombat';
 import {
   FLOOR_HEIGHT,
   FLOOR_WIDTH,
@@ -7,20 +7,20 @@ import {
   generateFloor,
   roomConnectionKey,
   ROOM_BLOCKS,
-} from '../../src/core/dungeon/FloorGenerator';
+} from '@back/core/dungeon/FloorGenerator';
 import {
   DUNGEON_GRID_SIZE,
   generateDungeonLayout,
-} from '../../src/core/dungeon/DungeonLayoutGenerator';
-import { isSolid, type FloorModel, type Position } from '../../src/core/dungeon/types';
-import { loadBundledRoomLibrary } from '../../src/core/rooms/bundledRooms';
+} from '@back/core/dungeon/DungeonLayoutGenerator';
+import { isSolid, type FloorModel, type Position } from '@back/core/dungeon/types';
+import { loadBundledRoomLibrary } from '@back/core/rooms/bundledRooms';
 import {
   createRoomView,
   doorConnectionKey,
   templateConnectionKeys,
-} from '../../src/core/rooms/RoomView';
-import type { DoorDirection } from '../../src/core/rooms/types';
-import { GAME_HEIGHT, GAME_WIDTH } from '../../src/game/config/constants';
+} from '@back/core/rooms/RoomView';
+import type { DoorDirection } from '@back/core/rooms/types';
+import { GAME_HEIGHT, GAME_WIDTH } from '@back/config/constants';
 
 function reachableFrom(model: FloorModel): Set<string> {
   const seen = new Set<string>();

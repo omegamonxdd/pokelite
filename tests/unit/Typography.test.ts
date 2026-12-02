@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeHudText, type GlyphAtlas } from '../../src/core/ui/pixelText';
-import { FONT_DEFINITIONS, fontFamily } from '../../src/game/ui/typography';
+import { normalizeHudText, type GlyphAtlas } from '@back/core/ui/pixelText';
+import { FONT_DEFINITIONS, fontFamily } from '@front/ui/typography';
 
 const atlasWith = (characters: string): GlyphAtlas => {
   const glyphs = new Map();

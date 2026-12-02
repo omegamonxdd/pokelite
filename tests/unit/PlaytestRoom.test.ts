@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import normal from '../../content/rooms/normal-01.json';
-import { PLAYTEST_TEMPLATE_KEY, GAME_HEIGHT, GAME_WIDTH } from '../../src/game/config/constants';
+import normal from '@content/rooms/normal-01.json';
+import { PLAYTEST_TEMPLATE_KEY, GAME_HEIGHT, GAME_WIDTH } from '@back/config/constants';
 import {
   canOccupy,
   cellCenter,
@@ -12,8 +12,8 @@ import {
   savePlaytestTemplate,
   worldToCell,
   type PlaytestStorage,
-} from '../../src/game/playtest/playtestRoom';
-import type { RoomTemplate } from '../../src/core/rooms/types';
+} from '@front/playtest/playtestRoom';
+import type { RoomTemplate } from '@back/core/rooms/types';
 
 const template = normal as unknown as RoomTemplate;
 

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import large from '../../content/rooms/large-2x2-01.json';
-import { refreshDoorBlocks } from '../../src/core/rooms/doorSlots';
-import { expandTemplate } from '../../src/core/rooms/RoomView';
-import type { RoomTemplate } from '../../src/core/rooms/types';
-import { validateRoomTemplate } from '../../src/core/rooms/validateRoomTemplate';
+import large from '@content/rooms/large-2x2-01.json';
+import { refreshDoorBlocks } from '@back/core/rooms/doorSlots';
+import { expandTemplate } from '@back/core/rooms/RoomView';
+import type { RoomTemplate } from '@back/core/rooms/types';
+import { validateRoomTemplate } from '@back/core/rooms/validateRoomTemplate';
 
 const largeTemplate = large as unknown as RoomTemplate;
 

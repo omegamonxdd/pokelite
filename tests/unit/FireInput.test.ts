@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveFireDirection, type FireKeyState } from '../../src/core/input/fireDirection';
+import { resolveFireDirection, type FireKeyState } from '@back/core/input/fireDirection';
 
 const NO_KEYS: FireKeyState = {
   up: false,

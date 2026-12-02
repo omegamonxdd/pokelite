@@ -63,9 +63,19 @@ function roomEditorSavePlugin(): Plugin {
   };
 }
 
+const sourceDir = (path: string): string => resolve(process.cwd(), path).replace(/\\/g, '/') + '/';
+
 export default defineConfig({
   base: './',
   plugins: [roomEditorSavePlugin()],
+  resolve: {
+    alias: [
+      { find: /^@back\//, replacement: sourceDir('src/back') },
+      { find: /^@front\//, replacement: sourceDir('src/front') },
+      { find: /^@tools\//, replacement: sourceDir('tools') },
+      { find: /^@content\//, replacement: sourceDir('content') },
+    ],
+  },
   build: {
     assetsInlineLimit: 0,
     rollupOptions: {

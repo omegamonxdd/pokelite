@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { SeededRng } from '../../src/core/rng/SeededRng';
+import { SeededRng } from '@back/core/rng/SeededRng';
 import {
   defaultActiveCharges,
   resolveRoomEntities,
   resolveVariant,
-} from '../../src/core/rooms/RoomInstance';
-import type { RandomRoomEntity, RoomEntity, RoomTemplate } from '../../src/core/rooms/types';
+} from '@back/core/rooms/RoomInstance';
+import type { RandomRoomEntity, RoomEntity, RoomTemplate } from '@back/core/rooms/types';
 
 const marker: RandomRoomEntity = {
   id: 'random-enemy',

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { explodeBomb } from '../../src/core/combat/bombExplosion';
-import { createRoomCombat, createRunState } from '../../src/core/combat/RoomCombat';
-import { breakRocks, type RoomView } from '../../src/core/rooms/RoomView';
+import { explodeBomb } from '@back/core/combat/bombExplosion';
+import { createRoomCombat, createRunState } from '@back/core/combat/RoomCombat';
+import { breakRocks, type RoomView } from '@back/core/rooms/RoomView';
 
 const combatWithEnemies = () =>
   createRoomCombat(

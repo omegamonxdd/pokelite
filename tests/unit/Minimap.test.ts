@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import type { DungeonRoom, Position, SpecialRoomType } from '../../src/core/dungeon/types';
+import type { DungeonRoom, Position, SpecialRoomType } from '@back/core/dungeon/types';
 import {
   revealedRooms,
   roomCenter,
   roomIndexByCell,
   roomLinks,
   specialRoomIcon,
-} from '../../src/core/minimap/minimap';
+} from '@back/core/minimap/minimap';
 
 function cell(x: number, y: number): Position {
   return { x, y };

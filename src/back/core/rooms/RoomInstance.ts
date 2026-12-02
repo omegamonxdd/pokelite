@@ -1,0 +1,124 @@
+import type { Room } from '@back/core/dungeon/types';
+import { SeededRng } from '@back/core/rng/SeededRng';
+import type {
+  RandomRoomEntity,
+  RoomEntityType,
+  RoomShape,
+  RoomTemplate,
+} from '@back/core/rooms/types';
+
+export interface ResolvedRoomEntity {
+  /** ID único dentro del piso: `idDeSala:idDeEntidad`. */
+  id: string;
+  sourceId: string;
+  type: RoomEntityType;
+  variant: string;
+  /** Coordenadas en tiles del piso, no en celdas de la plantilla. */
+  x: number;
+  y: number;
+}
+
+/** Enrutamiento exacto de una puerta: vecino y clave que abre la sala destino. */
+export interface RoomConnectionRoute {
+  room: number;
+  targetKey: string;
+}
+
+export interface RoomInstance {
+  roomId: number;
+  templateId: string;
+  shape: RoomShape;
+  special: RoomTemplate['type'];
+  rect: Room;
+  lockDoors: boolean;
+  activeCharges: number;
+  entities: ResolvedRoomEntity[];
+  /** Claves de las puertas del grafo que esta sala debe dejar abiertas. */
+  connections: string[];
+  /** Misma información con el destino exacto de cada clave (banda incluida). */
+  connectionRoutes: Record<string, RoomConnectionRoute>;
+}
+
+/** Resuelve el peso de un marcador aleatorio sin consumir RNG en las entidades fijas. */
+export function resolveVariant(entity: RandomRoomEntity, rng: SeededRng): string {
+  const total = entity.options.reduce((sum, option) => sum + option.weight, 0);
+  let roll = rng.next() * total;
+  for (const option of entity.options) {
+    roll -= option.weight;
+    if (roll < 0) {
+      return option.variant;
+    }
+  }
+  return entity.options[entity.options.length - 1]!.variant;
+}
+
+/** Cargas que entrega una sala al completarla, antes de aplicar el `override` de la plantilla. */
+export function defaultActiveCharges(shape: RoomShape): number {
+  return shape === '2x2' || shape === 'L' ? 2 : 1;
+}
+
+function mapToTile(value: number, size: number, start: number, length: number): number {
+  return start + Math.min(length - 1, Math.floor(((value + 0.5) * length) / size));
+}
+
+function nearestFloor(
+  isFloor: (x: number, y: number) => boolean,
+  x: number,
+  y: number,
+  rect: Room,
+): { x: number; y: number } | null {
+  for (let radius = 0; radius <= 3; radius += 1) {
+    for (let dy = -radius; dy <= radius; dy += 1) {
+      for (let dx = -radius; dx <= radius; dx += 1) {
+        const nx = x + dx;
+        const ny = y + dy;
+        if (
+          nx >= rect.x &&
+          ny >= rect.y &&
+          nx < rect.x + rect.width &&
+          ny < rect.y + rect.height &&
+          isFloor(nx, ny)
+        ) {
+          return { x: nx, y: ny };
+        }
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * Traduce las entidades de la plantilla a tiles del piso. Los marcadores
+ * aleatorios se resuelven aquí con la seed de la sala.
+ */
+export function resolveRoomEntities(
+  template: RoomTemplate,
+  roomId: number,
+  rect: Room,
+  rng: SeededRng,
+  isFloor: (x: number, y: number) => boolean,
+): ResolvedRoomEntity[] {
+  const resolved: ResolvedRoomEntity[] = [];
+
+  for (const entity of template.entities) {
+    const tile = nearestFloor(
+      isFloor,
+      mapToTile(entity.x, template.size.width, rect.x, rect.width),
+      mapToTile(entity.y, template.size.height, rect.y, rect.height),
+      rect,
+    );
+    if (!tile) {
+      continue;
+    }
+    resolved.push({
+      id: `${roomId}:${entity.id}`,
+      sourceId: entity.id,
+      type: entity.type,
+      variant: entity.kind === 'fixed' ? entity.variant : resolveVariant(entity, rng),
+      x: tile.x,
+      y: tile.y,
+    });
+  }
+
+  return resolved;
+}

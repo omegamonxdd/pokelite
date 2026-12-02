@@ -3,8 +3,8 @@ import {
   invalidateSettingsCache,
   SettingsService,
   DEFAULT_SETTINGS,
-} from '../../src/game/services/SettingsService';
-import type { StorageLike } from '../../src/game/services/SaveService';
+} from '@back/services/SettingsService';
+import type { StorageLike } from '@back/services/SaveService';
 
 function memoryStorage(): StorageLike {
   const values = new Map<string, string>();

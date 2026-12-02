@@ -13,7 +13,14 @@
     "resolveJsonModule": true,
     "isolatedModules": true,
     "noEmit": true,
-    "types": ["vite/client", "node"]
+    "types": ["vite/client", "node"],
+    "baseUrl": ".",
+    "paths": {
+      "@back/*": ["src/back/*"],
+      "@front/*": ["src/front/*"],
+      "@tools/*": ["tools/*"],
+      "@content/*": ["content/*"]
+    }
   },
-  "include": ["src", "tests", "vite.config.ts"]
+  "include": ["src", "tools", "tests", "vite.config.ts"]
 }

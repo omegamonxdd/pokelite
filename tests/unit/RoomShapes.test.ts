@@ -1,20 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import normal from '../../content/rooms/normal-01.json';
-import { expectedGridSize } from '../../src/core/rooms/RoomView';
+import normal from '@content/rooms/normal-01.json';
+import { expectedGridSize } from '@back/core/rooms/RoomView';
 import {
   ROOM_SHAPE_SPECS,
   allowedTemplateSizes,
   buildShapeGrid,
   expectedRoomShapeSize,
   isTemplateSizeForShape,
-} from '../../src/core/rooms/roomShapes';
-import type { DoorDirection, RoomShape, RoomSize, RoomTemplate } from '../../src/core/rooms/types';
-import { validateRoomTemplate } from '../../src/core/rooms/validateRoomTemplate';
+} from '@back/core/rooms/roomShapes';
+import type { DoorDirection, RoomShape, RoomSize, RoomTemplate } from '@back/core/rooms/types';
+import { validateRoomTemplate } from '@back/core/rooms/validateRoomTemplate';
 import {
   ROOM_SHAPES,
   applyShape,
   createEditorState,
-} from '../../src/editor/editorState';
+} from '@tools/editor/editorState';
 
 const normalTemplate = normal as unknown as RoomTemplate;
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { SaveSlotService } from '../../src/game/services/SaveSlotService';
-import type { StorageLike } from '../../src/game/services/SaveService';
+import { SaveSlotService } from '@back/services/SaveSlotService';
+import type { StorageLike } from '@back/services/SaveService';
 
 function memoryStorage(): StorageLike {
   const values = new Map<string, string>();

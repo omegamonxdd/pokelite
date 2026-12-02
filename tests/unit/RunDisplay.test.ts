@@ -6,7 +6,7 @@ import {
   formatRunScore,
   formatRunTime,
   killScore,
-} from '../../src/core/ui/runDisplay';
+} from '@back/core/ui/runDisplay';
 
 describe('formatRunTime', () => {
   it('usa el formato HH:MM:SS de las capturas de referencia', () => {
