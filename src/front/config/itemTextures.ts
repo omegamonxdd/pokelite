@@ -3,7 +3,7 @@ import { allItems } from '@back/core/items/itemCatalog';
 import { itemSpriteUrl } from '@back/core/items/itemSpriteUrl';
 
 /** Tamaño del icono de objeto en pedestal, HUD e inventario. */
-export const ITEM_ICON_SIZE = 18;
+const ITEM_ICON_SIZE = 18;
 
 /** Clave estable de la textura de un objeto, o `null` si no tiene sprite. */
 export function itemTextureKey(itemId: string): string | null {

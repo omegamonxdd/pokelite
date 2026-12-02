@@ -99,7 +99,7 @@ export function drawPaperNote(
 }
 
 /** Chincheta redonda con brillo, reutilizada en todas las notas. */
-export function drawPaperPin(
+function drawPaperPin(
   g: Phaser.GameObjects.Graphics,
   x: number,
   y: number,

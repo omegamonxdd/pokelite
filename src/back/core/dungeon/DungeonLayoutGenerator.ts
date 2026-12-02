@@ -37,7 +37,7 @@ export const REQUIRED_DEAD_END_SPECIALS = [
 ] as const;
 
 /** Los pisos cortos solo admiten Tienda y Tesoro para dejar hueco a las secretas. */
-export function requiredDeadEndSpecials(
+function requiredDeadEndSpecials(
   targetRooms: number,
 ): readonly (typeof REQUIRED_DEAD_END_SPECIALS)[number][] {
   return targetRooms >= 12 ? REQUIRED_DEAD_END_SPECIALS : REQUIRED_DEAD_END_SPECIALS.slice(0, 2);

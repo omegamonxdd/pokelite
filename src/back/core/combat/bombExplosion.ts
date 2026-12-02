@@ -4,7 +4,7 @@ import { damageToProjectileDamage } from '@back/core/stats/baseStats';
 import type { RoomCombat, RunState } from '@back/core/combat/RoomCombat';
 
 /** Radio de la explosión en celdas, algo mayor que una bomba clásica. */
-export const BOMB_RADIUS_CELLS = 2;
+const BOMB_RADIUS_CELLS = 2;
 
 export interface BombRockSource {
   id: string;

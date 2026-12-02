@@ -38,7 +38,7 @@ import type {
 
 export const FLOOR_WIDTH = DUNGEON_GRID_SIZE * ROOM_BLOCKS;
 export const FLOOR_HEIGHT = DUNGEON_GRID_SIZE * ROOM_BLOCKS;
-export const TILE_SIZE = 16;
+const TILE_SIZE = 16;
 
 /** Cada piso tiene una sala inicial propia, vacía y fuera de la selección aleatoria. */
 const START_TEMPLATE_IDS: Record<FloorIndex, string> = {
@@ -47,7 +47,7 @@ const START_TEMPLATE_IDS: Record<FloorIndex, string> = {
 };
 
 /** Cuevas de pradera del Gran Subterráneo (Brilliant Diamond): verde, rocas sueltas y bosque interior. */
-export const FLOOR_THEMES: Record<FloorIndex, FloorTheme> = {
+const FLOOR_THEMES: Record<FloorIndex, FloorTheme> = {
   1: {
     name: 'CUEVA PRADERA · ENTRADA',
     wall: 0x121b13,

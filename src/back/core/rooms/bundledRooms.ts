@@ -7,7 +7,7 @@ const modules = import.meta.glob('../../../../content/rooms/*.json', {
   import: 'default',
 });
 
-export const BUNDLED_ROOM_TEMPLATES: readonly RoomTemplate[] = Object.values(modules).map(
+const BUNDLED_ROOM_TEMPLATES: readonly RoomTemplate[] = Object.values(modules).map(
   (module) => module as RoomTemplate,
 );
 

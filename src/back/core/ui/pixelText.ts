@@ -16,15 +16,8 @@
 /** Roles de tipografía del juego. Nunca se usan Team Meat Font ni Luamini. */
 export type FontRole = 'body' | 'display' | 'counter' | 'stat';
 
-export const FONT_ROLES: readonly FontRole[] = Object.freeze([
-  'body',
-  'display',
-  'counter',
-  'stat',
-]);
-
 /** Rol por defecto: mantiene el aspecto original del proyecto (Upheaval). */
-export const DEFAULT_FONT_ROLE: FontRole = 'display';
+const DEFAULT_FONT_ROLE: FontRole = 'display';
 
 export interface GlyphBitmap {
   /** Filas de bits; el bit de la izquierda corresponde a la columna 0. */

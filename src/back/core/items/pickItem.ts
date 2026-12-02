@@ -16,7 +16,7 @@ export interface ItemRng {
  * Misma seed + misma sala = mismo objeto. El hash deriva por sala y piso, como
  * en el generador de pisos, sin consumir la secuencia principal de la run.
  */
-export function itemSeed(seed: number, floor: number, roomId: number): number {
+function itemSeed(seed: number, floor: number, roomId: number): number {
   return (
     seed ^ Math.imul(roomId + 1, 0x85ebca6b) ^ Math.imul(floor, 0xc2b2ae35)
   ) >>> 0;

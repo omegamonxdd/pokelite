@@ -207,15 +207,6 @@ export function createPanelHeader(scene: Phaser.Scene, y: number, text: string):
   });
 }
 
-export function createSubtitle(scene: Phaser.Scene, y: number, text: string): PixelLabel {
-  return new PixelLabel(scene, GAME_WIDTH / 2, y, text, {
-    font: 'body',
-    scale: 1,
-    color: 0xc9a227,
-    align: 'center',
-  });
-}
-
 export function createPrompt(scene: Phaser.Scene, y: number, text: string): PixelLabel {
   const prompt = new PixelLabel(scene, GAME_WIDTH / 2, y, text, {
     font: 'body',
@@ -235,15 +226,6 @@ export function createPrompt(scene: Phaser.Scene, y: number, text: string): Pixe
   });
 
   return prompt;
-}
-
-export function createControlBar(scene: Phaser.Scene, text: string): PixelLabel {
-  return new PixelLabel(scene, GAME_WIDTH / 2, GAME_HEIGHT - 20, text, {
-    font: 'body',
-    scale: 1,
-    color: 0xb8a68c,
-    align: 'center',
-  });
 }
 
 /** Alma-Pokéball compartida por todas las listas seleccionables. */

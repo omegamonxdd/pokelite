@@ -179,7 +179,7 @@ export const ACTIVE_CHARGE_MAX = 6;
 export const STARTING_BOMBS = 3;
 export const PLAYER_RADIUS = 0.18;
 /** El daño de los JSON se expresa en corazones; la vida interna va en medias. */
-export const HEALTH_HALVES_PER_DAMAGE = 2;
+const HEALTH_HALVES_PER_DAMAGE = 2;
 const BLACK_BURST_DAMAGE = HEALTH_HALVES_PER_DAMAGE;
 const HIT_INVULNERABILITY_MS = 800;
 /** Exceso de cooldown que se conserva entre frames (≈1 frame a 20 fps). */
@@ -382,7 +382,7 @@ export function grantActiveCharges(run: RunState, amount: number): number {
 }
 
 /** Canjea las recompensas ocultas de la sala. Devuelve cuántas se revelaron. */
-export function revealBombRewards(run: RunState, combat: RoomCombat): number {
+function revealBombRewards(run: RunState, combat: RoomCombat): number {
   let revealed = 0;
   for (const reward of combat.bombRewards) {
     if (reward.collected) {
@@ -530,7 +530,7 @@ function canStand(
 }
 
 /** Necronomicon: al agotar una negra se daña a todos los enemigos vivos. */
-export function damageAllEnemies(combat: RoomCombat, amount: number): number {
+function damageAllEnemies(combat: RoomCombat, amount: number): number {
   let hit = 0;
   for (const enemy of combat.enemies) {
     if (!enemy.alive) {

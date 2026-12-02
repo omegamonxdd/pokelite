@@ -2,7 +2,6 @@ import {
   setGlyphAtlas,
   type GlyphAtlas,
   type GlyphBitmap,
-  type FontRole,
 } from '@back/core/ui/pixelText';
 import { FONT_DEFINITIONS, type FontDefinition } from '@front/ui/typography';
 
@@ -26,7 +25,7 @@ function signature(rows: readonly number[]): string {
 }
 
 /** Genera el atlas de glifos de una fuente usando un canvas 2D. */
-export function buildFontAtlas(definition: FontDefinition): GlyphAtlas {
+function buildFontAtlas(definition: FontDefinition): GlyphAtlas {
   const { family, sourceSize, downsample, sampling } = definition;
   const canvas = document.createElement('canvas');
   const context = canvas.getContext('2d', { willReadFrequently: true });
@@ -131,12 +130,4 @@ export async function buildAllFontAtlases(): Promise<void> {
   }
 }
 
-/** Compatibilidad con el nombre anterior del generador de Upheaval. */
-export function buildUpheavalAtlas(): GlyphAtlas {
-  return buildFontAtlas(FONT_DEFINITIONS.display);
-}
 
-/** Todos los roles que debe tener un atlas registrado. */
-export function registeredFontRoles(): FontRole[] {
-  return Object.keys(FONT_DEFINITIONS) as FontRole[];
-}

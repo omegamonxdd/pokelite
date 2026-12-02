@@ -30,7 +30,7 @@ export const BASE_STATS: Readonly<PlayerStats> = Object.freeze({
 });
 
 /** Velocidad del personaje en píxeles por segundo con `speed = 1`. */
-export const BASE_MOVE_SPEED_PX = 120;
+const BASE_MOVE_SPEED_PX = 120;
 
 /** Número finito o fallback, para que JSON corruptos no rompan la partida. */
 export function finiteStat(value: unknown, fallback: number): number {

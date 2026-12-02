@@ -46,7 +46,7 @@ export interface LootApplication {
 }
 
 /** Umbrales oficiales: el roll se compara con el extremo superior de cada banda. */
-export const LOOT_THRESHOLDS: readonly { max: number; type: LootType }[] = [
+const LOOT_THRESHOLDS: readonly { max: number; type: LootType }[] = [
   { max: 0.22, type: 'nothing' },
   { max: 0.3, type: 'card' },
   { max: 0.45, type: 'coin' },
@@ -54,7 +54,6 @@ export const LOOT_THRESHOLDS: readonly { max: number; type: LootType }[] = [
   { max: 0.8, type: 'key' },
   { max: 0.95, type: 'bomb' },
 ];
-export const NOTHING_THRESHOLD = 0.22;
 
 export const LOOT_LABELS: Record<PickupType, string> = {
   card: 'CARTA',
@@ -107,7 +106,7 @@ export function rollRoomClearLoot(luck: number, hard: boolean, rng: SeededRng): 
 }
 
 /** Genera el pickup de una sala despejada; devuelve null si no cae nada. */
-export function rollRoomClearPickup(
+function rollRoomClearPickup(
   id: string,
   options: RoomClearLootOptions,
   rng: SeededRng,

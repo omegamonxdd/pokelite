@@ -22,7 +22,7 @@ import {
 import type { LootPickup, RoomLootState } from '@back/core/loot/RoomClearReward';
 import { sanitizeStats, type PlayerStats } from '@back/core/stats/baseStats';
 
-export const RUN_SAVE_VERSION = 1;
+const RUN_SAVE_VERSION = 1;
 
 export interface SerializedCombatant {
   id: string;

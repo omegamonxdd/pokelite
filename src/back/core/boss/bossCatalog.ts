@@ -51,7 +51,7 @@ export function sanitizeBossPools(value: unknown): Record<string, BossPool> {
   return pools;
 }
 
-export const BOSS_POOLS: Readonly<Record<string, BossPool>> = sanitizeBossPools(poolsData);
+const BOSS_POOLS: Readonly<Record<string, BossPool>> = sanitizeBossPools(poolsData);
 
 /** Clave de la pareja de pisos a la que pertenece `floor` (1-2, 3-4, ...). */
 export function bossPairKey(floor: number): string {

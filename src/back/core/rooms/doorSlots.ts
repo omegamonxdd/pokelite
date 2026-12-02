@@ -14,9 +14,7 @@ export const DIRECTIONS: readonly DoorDirection[] = ['up', 'down', 'left', 'righ
 /** Paso entre bandas: un bloque de 15x9 comparte su muro con el siguiente. */
 export const BAND_PITCH_X = expectedRoomShapeSize('1x1').width - 1;
 export const BAND_PITCH_Y = expectedRoomShapeSize('1x1').height - 1;
-/** Alias en camelCase para los diagnósticos y tests que usan el nombre del contrato. */
-export const bandPitchX = BAND_PITCH_X;
-export const bandPitchY = BAND_PITCH_Y;
+
 
 export function emptyDoorMask(): RoomDoorMask {
   return { up: [], down: [], left: [], right: [] };
@@ -99,7 +97,7 @@ function centerIndex(baseSpan: number, sizeSpan: number, band: number): number {
 }
 
 /** Celda jugable justo dentro de una ranura (mismo criterio que `RoomView`). */
-export function innerDoorCellForSlot(
+function innerDoorCellForSlot(
   direction: DoorDirection,
   slot: DoorSlot,
   size: RoomSize,

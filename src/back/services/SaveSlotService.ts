@@ -9,7 +9,7 @@ export interface SaveSlot {
   snapshot: SaveSnapshot | null;
 }
 
-export const SLOT_KEYS = [
+const SLOT_KEYS = [
   'pokeisaac.slot.1',
   'pokeisaac.slot.2',
   'pokeisaac.slot.3',
