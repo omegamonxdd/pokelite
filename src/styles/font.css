@@ -1,0 +1,29 @@
+/* Tipografía del juego. Fuentes permitidas; nunca Team Meat Font ni Luamini.
+ * Detalles y licencias en docs/TYPOGRAPHY.md. */
+
+/* Logotipo, títulos y avisos grandes: Brian Kent (Ænigma Fonts), freeware. */
+@font-face {
+  font-family: 'Upheaval';
+  src: url('../../assets/fonts/upheavtt.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* Menús y textos generales: IsaacSans, uso personal/fan-art (CC BY 4.0). */
+@font-face {
+  font-family: 'IsaacSans';
+  src: url('../../assets/fonts/IsaacSans.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* Contadores y stats del HUD: Yusuke Kamiyamane, freeware. */
+@font-face {
+  font-family: 'PF Tempesta Seven';
+  src: url('../../assets/fonts/pf_tempesta_seven.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}

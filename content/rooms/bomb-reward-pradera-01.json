@@ -1,0 +1,32 @@
+{
+  "id": "tesoro-bomba-pradera-01",
+  "type": "treasure",
+  "biome": "cueva-pradera-entrada",
+  "floor": 1,
+  "weight": 10,
+  "shape": "1x1",
+  "size": { "width": 15, "height": 9 },
+  "grid": [
+    "###############",
+    "#.............#",
+    "#.............#",
+    "#.............#",
+    "#.............#",
+    "#.............#",
+    "#.............#",
+    "#.............#",
+    "###############"
+  ],
+  "doors": {
+    "up": [{ "index": 7, "allowed": true }],
+    "down": [{ "index": 7, "allowed": true }],
+    "left": [{ "index": 4, "allowed": true }],
+    "right": [{ "index": 4, "allowed": true }]
+  },
+  "entities": [
+    { "id": "spawn", "kind": "fixed", "type": "playerSpawn", "variant": "isaac-test", "x": 7, "y": 4 },
+    { "id": "bomb-reward-1", "kind": "fixed", "type": "bombReward", "variant": "potion", "x": 5, "y": 4 },
+    { "id": "bomb-reward-2", "kind": "fixed", "type": "bombReward", "variant": "active-charge", "x": 9, "y": 4 }
+  ],
+  "lockDoors": false
+}

@@ -1,0 +1,66 @@
+[
+  {
+    "id": "1",
+    "apiId": "hp-up",
+    "name": "HP UP",
+    "description": "+1 contenedor rojo y cura hasta 2 corazones.",
+    "category": 1,
+    "pools": ["treasure"],
+    "effect": { "type": "healthContainer", "amount": 2 },
+    "unlock": { "kind": "base" }
+  },
+  {
+    "id": "2",
+    "apiId": "protein",
+    "name": "PROTEINA",
+    "description": "+1 de dano en cada proyectil.",
+    "category": 2,
+    "pools": ["treasure"],
+    "effect": { "type": "damage", "amount": 1 },
+    "unlock": { "kind": "base" }
+  },
+  {
+    "id": "3",
+    "apiId": "carbos",
+    "name": "CARBOHIDRATOS",
+    "description": "+0.2 de velocidad de movimiento.",
+    "category": 1,
+    "pools": ["treasure"],
+    "effect": { "type": "speed", "amount": 0.2 },
+    "unlock": { "kind": "base" }
+  },
+  {
+    "id": "4",
+    "apiId": "pp-up",
+    "name": "PP UP",
+    "description": "+0.3 de cadencia de disparo.",
+    "category": 2,
+    "pools": ["treasure"],
+    "effect": { "type": "tears", "amount": 0.3 },
+    "unlock": { "kind": "base" }
+  },
+  {
+    "id": "5",
+    "apiId": "choice-scarf",
+    "name": "PAÑUELO ELECCIÓN",
+    "description": "+0.3 de velocidad de movimiento.",
+    "category": 1,
+    "pools": ["boss"],
+    "effects": [{ "type": "speed", "amount": 0.3 }],
+    "unlock": { "kind": "base" }
+  },
+  {
+    "id": "6",
+    "apiId": "choice-band",
+    "name": "CINTA ELECCIÓN",
+    "description": "+1 de daño, +0.1 de cadencia, -0.3 de velocidad.",
+    "category": 2,
+    "pools": ["boss"],
+    "effects": [
+      { "type": "damage", "amount": 1 },
+      { "type": "tears", "amount": 0.1 },
+      { "type": "speed", "amount": -0.3 }
+    ],
+    "unlock": { "kind": "base" }
+  }
+]

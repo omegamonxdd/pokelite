@@ -1,0 +1,35 @@
+{
+  "id": "normal-trampa-sotobosque-01",
+  "type": "normal",
+  "biome": "cueva-pradera-sotobosque",
+  "floor": 2,
+  "weight": 25,
+  "shape": "1x1",
+  "size": { "width": 15, "height": 9 },
+  "grid": [
+    "###############",
+    "#.............#",
+    "#.............#",
+    "#.............#",
+    "#.............#",
+    "#.............#",
+    "#.............#",
+    "#.............#",
+    "###############"
+  ],
+  "doors": {
+    "up": [{ "index": 7, "allowed": true }],
+    "down": [{ "index": 7, "allowed": true }],
+    "left": [{ "index": 4, "allowed": true }],
+    "right": [{ "index": 4, "allowed": true }]
+  },
+  "entities": [
+    { "id": "spawn", "kind": "fixed", "type": "playerSpawn", "variant": "isaac-test", "x": 7, "y": 4 },
+    { "id": "trap-1", "kind": "fixed", "type": "trap", "variant": "spore-trap", "x": 4, "y": 3 },
+    { "id": "trap-2", "kind": "fixed", "type": "trap", "variant": "spore-trap", "x": 10, "y": 5 },
+    { "id": "rock-1", "kind": "fixed", "type": "rock", "variant": "boulder", "x": 6, "y": 4 },
+    { "id": "rock-2", "kind": "fixed", "type": "rock", "variant": "boulder", "x": 8, "y": 4 },
+    { "id": "reward-1", "kind": "fixed", "type": "reward", "variant": "poke-ball", "x": 7, "y": 6 }
+  ],
+  "lockDoors": false
+}

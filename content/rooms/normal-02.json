@@ -1,0 +1,33 @@
+{
+  "id": "normal-pradera-02",
+  "type": "normal",
+  "biome": "cueva-pradera-entrada",
+  "floor": 1,
+  "weight": 60,
+  "shape": "1x1",
+  "size": { "width": 15, "height": 9 },
+  "grid": [
+    "###############",
+    "#.............#",
+    "#.............#",
+    "#.............#",
+    "#.............#",
+    "#.............#",
+    "#.............#",
+    "#.............#",
+    "###############"
+  ],
+  "doors": {
+    "up": [{ "index": 7, "allowed": true }],
+    "down": [{ "index": 7, "allowed": true }],
+    "left": [{ "index": 4, "allowed": true }],
+    "right": [{ "index": 4, "allowed": true }]
+  },
+  "entities": [
+    { "id": "spawn", "kind": "fixed", "type": "playerSpawn", "variant": "isaac-test", "x": 7, "y": 4 },
+    { "id": "enemy-1", "kind": "fixed", "type": "enemy", "variant": "bug-l1", "x": 5, "y": 3 },
+    { "id": "enemy-2", "kind": "fixed", "type": "enemy", "variant": "slime-l1", "x": 9, "y": 5 },
+    { "id": "pit-1", "kind": "fixed", "type": "pit", "variant": "hole", "x": 7, "y": 6 }
+  ],
+  "lockDoors": true
+}

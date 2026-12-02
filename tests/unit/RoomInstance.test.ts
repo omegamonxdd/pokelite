@@ -1,0 +1,134 @@
+import { describe, expect, it } from 'vitest';
+import { SeededRng } from '../../src/core/rng/SeededRng';
+import {
+  defaultActiveCharges,
+  resolveRoomEntities,
+  resolveVariant,
+} from '../../src/core/rooms/RoomInstance';
+import type { RandomRoomEntity, RoomEntity, RoomTemplate } from '../../src/core/rooms/types';
+
+const marker: RandomRoomEntity = {
+  id: 'random-enemy',
+  kind: 'random',
+  type: 'enemy',
+  group: 'ground-enemy-l1',
+  options: [
+    { variant: 'slime-l1', weight: 3 },
+    { variant: 'bug-l1', weight: 1 },
+  ],
+  x: 1,
+  y: 1,
+};
+
+function templateWith(entities: RoomEntity[]): RoomTemplate {
+  return {
+    id: 'test',
+    type: 'normal',
+    biome: 'cueva-pradera-entrada',
+    floor: 1,
+    weight: 1,
+    shape: '1x1',
+    size: { width: 3, height: 3 },
+    grid: ['###', '#.#', '###'],
+    doors: {
+      up: [{ index: 1, allowed: true }],
+      down: [{ index: 1, allowed: true }],
+      left: [],
+      right: [],
+    },
+    entities,
+  };
+}
+
+describe('RoomInstance', () => {
+  it('resuelve variantes aleatorias de forma determinista y respeta pesos', () => {
+    expect(resolveVariant(marker, new SeededRng(7))).toBe(
+      resolveVariant(marker, new SeededRng(7)),
+    );
+
+    const variants = new Set<string>();
+    let slimes = 0;
+    for (let seed = 0; seed < 500; seed += 1) {
+      const variant = resolveVariant(marker, new SeededRng(seed));
+      variants.add(variant);
+      if (variant === 'slime-l1') {
+        slimes += 1;
+      }
+    }
+    expect(variants).toEqual(new Set(['slime-l1', 'bug-l1']));
+    expect(slimes).toBeGreaterThan(300);
+    expect(slimes).toBeLessThan(450);
+  });
+
+  it('da dos cargas a salas 2x2 y L, una al resto', () => {
+    expect(defaultActiveCharges('2x2')).toBe(2);
+    expect(defaultActiveCharges('L')).toBe(2);
+    expect(defaultActiveCharges('1x1')).toBe(1);
+    expect(defaultActiveCharges('2x1')).toBe(1);
+    expect(defaultActiveCharges('1x2')).toBe(1);
+    expect(defaultActiveCharges('corridor')).toBe(1);
+    expect(defaultActiveCharges('small')).toBe(1);
+  });
+
+  it('traduce entidades a tiles del piso y prefija su ID con la sala', () => {
+    const template = templateWith([
+      marker,
+      {
+        id: 'fixed-rock',
+        kind: 'fixed',
+        type: 'rock',
+        variant: 'boulder',
+        x: 2,
+        y: 1,
+      },
+    ]);
+    const rect = { x: 10, y: 20, width: 12, height: 12 };
+    const resolved = resolveRoomEntities(
+      template,
+      3,
+      rect,
+      new SeededRng(11),
+      () => true,
+    );
+
+    expect(resolved).toHaveLength(2);
+    expect(resolved[0]).toMatchObject({
+      id: '3:random-enemy',
+      sourceId: 'random-enemy',
+      type: 'enemy',
+    });
+    expect(['slime-l1', 'bug-l1']).toContain(resolved[0]!.variant);
+    expect(resolved[0]!.x).toBeGreaterThanOrEqual(rect.x);
+    expect(resolved[0]!.x).toBeLessThan(rect.x + rect.width);
+    expect(resolved[0]!.y).toBeGreaterThanOrEqual(rect.y);
+    expect(resolved[0]!.y).toBeLessThan(rect.y + rect.height);
+
+    expect(resolved[1]).toMatchObject({
+      id: '3:fixed-rock',
+      variant: 'boulder',
+      type: 'rock',
+    });
+    expect(resolved[1]!.x).toBe(rect.x + 10);
+  });
+
+  it('descarta entidades sin suelo transitable cercano', () => {
+    const template = templateWith([
+      {
+        id: 'fixed-rock',
+        kind: 'fixed',
+        type: 'rock',
+        variant: 'boulder',
+        x: 1,
+        y: 1,
+      },
+    ]);
+    const resolved = resolveRoomEntities(
+      template,
+      1,
+      { x: 0, y: 0, width: 3, height: 3 },
+      new SeededRng(1),
+      () => false,
+    );
+    expect(resolved).toEqual([]);
+  });
+});

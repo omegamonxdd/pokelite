@@ -1,0 +1,55 @@
+{
+  "id": "large-2x2-01",
+  "type": "normal",
+  "biome": "cueva-pradera-sotobosque",
+  "floor": 2,
+  "weight": 20,
+  "shape": "2x2",
+  "size": { "width": 29, "height": 17 },
+  "grid": [
+    "#############################",
+    "#...........................#",
+    "#...........................#",
+    "#...........................#",
+    "#...........................#",
+    "#...........................#",
+    "#...........................#",
+    "#...........................#",
+    "#...........................#",
+    "#...........................#",
+    "#...........................#",
+    "#...........................#",
+    "#...........................#",
+    "#...........................#",
+    "#...........................#",
+    "#...........................#",
+    "#############################"
+  ],
+  "doors": {
+    "up": [
+      { "index": 7, "allowed": true },
+      { "index": 21, "allowed": true }
+    ],
+    "down": [
+      { "index": 7, "allowed": true },
+      { "index": 21, "allowed": true }
+    ],
+    "left": [
+      { "index": 4, "allowed": true },
+      { "index": 12, "allowed": true }
+    ],
+    "right": [
+      { "index": 4, "allowed": true },
+      { "index": 12, "allowed": true }
+    ]
+  },
+  "entities": [
+    { "id": "spawn", "kind": "fixed", "type": "playerSpawn", "variant": "isaac-test", "x": 7, "y": 4 },
+    { "id": "enemy-1", "kind": "fixed", "type": "enemy", "variant": "slime-l1", "x": 4, "y": 3 },
+    { "id": "enemy-2", "kind": "fixed", "type": "enemy", "variant": "bug-l1", "x": 10, "y": 5 },
+    { "id": "rock-1", "kind": "fixed", "type": "rock", "variant": "boulder", "x": 6, "y": 4 },
+    { "id": "rock-2", "kind": "fixed", "type": "rock", "variant": "boulder", "x": 8, "y": 4 }
+  ],
+  "lockDoors": true,
+  "activeCharges": 2
+}

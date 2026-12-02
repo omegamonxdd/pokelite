@@ -1,0 +1,59 @@
+[
+  {
+    "id": "slime-l1",
+    "name": "Slime de Pradera",
+    "hp": 2,
+    "speed": 1.1,
+    "radius": 0.28,
+    "damage": 1,
+    "color": "#ff7c85"
+  },
+  {
+    "id": "bug-l1",
+    "name": "Bicho de Pradera",
+    "hp": 1,
+    "speed": 1.6,
+    "radius": 0.22,
+    "damage": 1,
+    "color": "#c084fc"
+  },
+  {
+    "id": "slime-l2",
+    "name": "Slime del Sotobosque",
+    "hp": 17,
+    "speed": 1.3,
+    "radius": 0.28,
+    "damage": 1,
+    "color": "#fb923c"
+  },
+  {
+    "id": "bug-l2",
+    "name": "Bicho del Sotobosque",
+    "hp": 20,
+    "speed": 1.8,
+    "radius": 0.22,
+    "damage": 1,
+    "color": "#fbbf24"
+  },
+  {
+    "id": "wishiwashi",
+    "name": "Wishiwashi",
+    "hp": 40,
+    "speed": 0.9,
+    "radius": 0.4,
+    "damage": 2,
+    "color": "#4aa3df",
+    "sprite": { "species": 746, "forms": { "school": "wishiwashi-school" } },
+    "phases": [{ "id": "school", "belowHpRatio": 0.75, "speedMultiplier": 1.1 }]
+  },
+  {
+    "id": "pidgeot",
+    "name": "Pidgeot",
+    "hp": 30,
+    "speed": 1.25,
+    "radius": 0.38,
+    "damage": 2,
+    "color": "#8ec9e8",
+    "sprite": { "species": 18 }
+  }
+]

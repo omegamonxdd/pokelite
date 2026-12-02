@@ -1,0 +1,1601 @@
+import Phaser from 'phaser';
+import { phaseForBoss } from '../../core/boss/bossPhases';
+import { activeCamTarget, approachCamera, type CameraPoint } from '../../core/camera/ActiveCam';
+import { explodeBomb, secretCellKey } from '../../core/combat/bombExplosion';
+import { totalHealth } from '../../core/health/PlayerHealth';
+import { applyItem } from '../../core/items/applyItem';
+import { describeItemById, getItem } from '../../core/items/itemCatalog';
+import { bossPedestalItem, itemRng, pickItem } from '../../core/items/pickItem';
+import {
+  collectLootAt,
+  LOOT_COLORS,
+  LOOT_LABELS,
+  type RoomLootState,
+} from '../../core/loot/RoomClearReward';
+import {
+  bombRewardSpawns,
+  canExitRoom,
+  combatSpawns,
+  createRunState,
+  fireProjectile,
+  getRoomCombat,
+  getRoomLoot,
+  placeBomb,
+  roomKey,
+  updateRoomCombat,
+  useActiveItem,
+  useCard,
+  ACTIVE_CHARGE_MAX,
+  getEnemyStats,
+  type Combatant,
+  type Point,
+  type RoomCombat,
+  type RunState,
+} from '../../core/combat/RoomCombat';
+import { getAllCharacters, getCharacter } from '../../core/characters/characterCatalog';
+import { generateFloor } from '../../core/dungeon/FloorGenerator';
+import { resolveFireDirection, type FireKeyState } from '../../core/input/fireDirection';
+import {
+  revealedRooms,
+  roomCenter,
+  roomIndexByCell,
+  roomLinks,
+  specialRoomIcon,
+} from '../../core/minimap/minimap';
+import {
+  bossPedestalCell,
+  canDescend,
+  onStairs,
+  stairsCell,
+} from '../../core/progression/stairs';
+import {
+  deserializeRunState,
+  newRunSeed,
+  serializeRunState,
+} from '../../core/save/RunSave';
+import { enemySpriteFolder } from '../../core/sprites/spriteNames';
+import type {
+  DungeonDirection,
+  DungeonDifficulty,
+  FloorIndex,
+  FloorModel,
+} from '../../core/dungeon/types';
+import { loadBundledRoomLibrary } from '../../core/rooms/bundledRooms';
+import { effectiveAllowed } from '../../core/rooms/doorSlots';
+import { speedToMoveSpeedPx } from '../../core/stats/baseStats';
+import { killScore } from '../../core/ui/runDisplay';
+import {
+  cellCenter,
+  createRoomView,
+  doorAt,
+  doorCell,
+  doorConnectionKey,
+  innerDoorCell,
+  isWalkable,
+  resolveSpawn,
+  templateWithResolvedEntities,
+  worldToCell,
+  breakRocks,
+  type RoomView,
+} from '../../core/rooms/RoomView';
+import type { RoomConnectionRoute, RoomInstance } from '../../core/rooms/RoomInstance';
+import {
+  ACTIVE_CAM_LEAD_PX,
+  ACTIVE_CAM_SPEED_PX,
+  GAME_HEIGHT,
+  GAME_WIDTH,
+} from '../config/constants';
+import { addItemIcon } from '../config/itemTextures';
+import {
+  addPmdSprite,
+  fitPmdImage,
+  pmdAnimKey,
+  pmdTextureKey,
+  type PmdDirection,
+} from '../config/pmdSprites';
+import { FLOOR_CONTROL_HINTS } from '../ui/ControlHints';
+import { GameHud, type MinimapCell } from '../ui/GameHud';
+import { drawPixelText } from '../ui/PixelText';
+import { SCENE_KEYS } from '../config/keys';
+import { SaveSlotService } from '../services/SaveSlotService';
+import { invalidateSettingsCache, SettingsService } from '../services/SettingsService';
+import { UnlockProgressService } from '../services/UnlockProgressService';
+
+const PLAYER_RADIUS = 10;
+/** Hurtbox rectangular ajustada al Pichu visible, no al frame completo del sprite. */
+const PLAYER_HITBOX = { width: 23, height: 28 };
+/** Alto del frame PMD de Pichu dentro de la sala (32×48 nativo), al doble que antes. */
+const PLAYER_SPRITE_SIZE = 56;
+/** Tras este tiempo quieto, Pichu se tumba a dormir. */
+const PLAYER_SLEEP_AFTER_MS = 2500;
+
+/** Convierte la dirección cardinal del disparo a la fila PMD correspondiente. */
+function pmdDirectionFromPoint(point: Point): PmdDirection {
+  return Math.abs(point.x) >= Math.abs(point.y)
+    ? point.x >= 0
+      ? 'right'
+      : 'left'
+    : point.y >= 0
+      ? 'down'
+      : 'up';
+}
+/** Misma cadencia para HUD y mapa ampliado; el reloj se actualiza 4 veces por segundo. */
+const HUD_REFRESH_MS = 250;
+/** Pisos 1 y 2: sala activa, combate mínimo, puertas cerradas y bomba. */
+export class GameScene extends Phaser.Scene {
+  private readonly settings = new SettingsService();
+  /** Handler guardado para quitarlo en SHUTDOWN; si no, se acumula una llamada por partida. */
+  private readonly onSceneResume = (): void => {
+    invalidateSettingsCache();
+    const resumed = this.settings.readCached();
+    this.activeCamEnabled = resumed.activeCam;
+    this.mapOpen = false;
+    this.updateHud();
+  };
+  private readonly slotService = new SaveSlotService();
+  private activeCamEnabled = false;
+  private runOver = false;
+  private mode = 'new';
+  private slot = 1;
+  private character = 'pichu';
+  private difficulty?: DungeonDifficulty;
+
+  private seed = 1;
+  private floors: FloorModel[] = [];
+  private floorIndex: FloorIndex = 1;
+  private views: RoomView[] = [];
+  private currentRoom = 0;
+  private view!: RoomView;
+  private visitedRooms = new Set<number>();
+
+  private run!: RunState;
+  private combat!: RoomCombat;
+  private facing: Point = { x: 1, y: 0 };
+  private shotDirection: Point | null = null;
+  private camLead: CameraPoint = { x: 0, y: 0 };
+  private rewardNotice = '';
+  private pickupNotice = '';
+  private announcementNotice = '';
+  private noticeTimer?: Phaser.Time.TimerEvent;
+  /** El reloj se refresca cuatro veces por segundo, aunque el juego corra a 60. */
+  private hudRefreshMs = 0;
+  private unlockedIds: string[] = [];
+  private mapOpen = false;
+  private mapRefreshMs = 0;
+  private minimapRebuilds = 0;
+  private mapRefreshes = 0;
+  /** Seed introducida explícitamente en el selector; nunca la envía REINTENTAR. */
+  private seedOverride?: number;
+  /** El pedestal no se recoge hasta que el jugador se ha alejado una vez. */
+  private pedestalArmed = false;
+
+  private roomLayer?: Phaser.GameObjects.Container;
+  private dynamicLayer?: Phaser.GameObjects.Graphics;
+  private cachedRoomKey = '';
+  private cachedRoomLoot?: RoomLootState;
+  private cachedMinimap?: { key: string; cells: MinimapCell[] };
+  private minimapIndex?: Map<string, number>;
+  /** Buffers reutilizados por applyCombatUpdate; mismos valores, sin asignar por frame. */
+  private aliveBefore: boolean[] = [];
+  private readonly combatPlayer: Point = { x: 0, y: 0 };
+  private readonly combatReward: Point = { x: 0, y: 0 };
+  private readonly enemyColors = new Map<string, number>();
+  private bossSprites = new Map<string, Phaser.GameObjects.Image>();
+  private player?: Phaser.GameObjects.Container;
+  private playerSprite?: Phaser.GameObjects.Sprite;
+  private playerFacing: PmdDirection = 'down';
+  private playerIdleSince = 0;
+  private playerAnimLockUntil = 0;
+  private hudView!: GameHud;
+
+  private wasd?: Record<'w' | 'a' | 's' | 'd', Phaser.Input.Keyboard.Key>;
+  private fireKeys?: Record<keyof FireKeyState, Phaser.Input.Keyboard.Key>;
+
+  constructor() {
+    super(SCENE_KEYS.Game);
+  }
+
+  init(
+    data: {
+      mode?: string;
+      slot?: number;
+      character?: string;
+      difficulty?: DungeonDifficulty;
+      seed?: number;
+    } = {},
+  ): void {
+    this.mode = data.mode ?? 'new';
+    this.slot = data.slot ?? 1;
+    this.character = data.character ?? 'pichu';
+    this.difficulty = data.difficulty;
+    this.seedOverride = data.seed;
+  }
+
+  create(): void {
+    const saved = this.slotService.read(this.slot);
+    this.runOver = false;
+    this.floors = [];
+    this.visitedRooms.clear();
+    this.floorIndex = 1;
+    this.currentRoom = 0;
+    this.facing = { x: 1, y: 0 };
+    this.shotDirection = null;
+    let restoredRoom: number | undefined;
+
+    if (this.mode === 'continue') {
+      const restored = saved?.runState ? deserializeRunState(saved.runState) : null;
+      if (!restored) {
+        this.scene.start(SCENE_KEYS.MainMenu, { slot: this.slot, difficulty: this.difficulty });
+        return;
+      }
+      this.run = restored.run;
+      this.seed = restored.seed;
+      this.character = restored.character;
+      this.difficulty = saved?.difficulty ?? this.difficulty ?? 'normal';
+      this.visitedRooms = restored.visitedRooms;
+      this.floorIndex = restored.floor;
+      restoredRoom = restored.currentRoom;
+    } else {
+      // REINTENTAR no envía seed: estrena una. El selector puede fijar una.
+      this.seed = this.seedOverride !== undefined ? this.seedOverride : this.freshRunSeed();
+      this.difficulty = this.difficulty ?? 'normal';
+      this.run = createRunState({ character: this.character, hard: this.difficulty === 'hard' });
+      for (const itemId of getCharacter(this.character).startingItems ?? []) {
+        applyItem(this.run, itemId);
+      }
+    }
+    // Los guardados anteriores a un solo personaje se reconvierten a Pichu.
+    if (!getAllCharacters().some((candidate) => candidate.id === this.character)) {
+      this.character = 'pichu';
+    }
+
+    invalidateSettingsCache();
+    const settings = this.settings.readCached();
+    this.activeCamEnabled = settings.activeCam;
+    this.unlockedIds = new UnlockProgressService().getUnlockedIds();
+    this.mapOpen = false;
+
+    this.createHud();
+    this.dynamicLayer = this.add.graphics().setDepth(3);
+    if (import.meta.env.DEV) {
+      Object.assign(globalThis, {
+        __pokeisaacDisplayChildren: () => this.children.list.length,
+        __pokeisaacHudRedraws: () => this.hudView.redrawCount(),
+        __pokeisaacMapStats: () => ({
+          rebuilds: this.minimapRebuilds,
+          refreshes: this.mapRefreshes,
+        }),
+      });
+    }
+    this.enterFloor(this.floorIndex, restoredRoom);
+    this.bindInput();
+
+    // Los ajustes cambiados desde el menú de pausa se aplican al volver a la partida.
+    this.events.on(Phaser.Scenes.Events.RESUME, this.onSceneResume);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.events.off(Phaser.Scenes.Events.RESUME, this.onSceneResume);
+      this.input.keyboard?.removeAllListeners();
+      this.saveRun();
+    });
+  }
+
+  /** Adaptador de navegador: entropía real con el reloj como reserva. */
+  private freshRunSeed(): number {
+    const cryptoApi = globalThis.crypto;
+    const entropy = cryptoApi?.getRandomValues
+      ? cryptoApi.getRandomValues(new Uint32Array(1))[0]!
+      : Date.now();
+    return newRunSeed(entropy);
+  }
+
+  /** Escritura puntual de la ranura; nunca se llama desde `update()` frame a frame. */
+  private saveRun(): void {
+    if (this.runOver) {
+      return;
+    }
+    this.slotService.write(this.slot, {
+      seed: this.seed,
+      floor: this.floorIndex,
+      difficulty: this.difficulty,
+      character: this.character,
+      updatedAt: Date.now(),
+      runState: serializeRunState(this.run, {
+        seed: this.seed,
+        character: this.character,
+        floor: this.floorIndex,
+        currentRoom: this.currentRoom,
+        visitedRooms: this.visitedRooms,
+      }),
+    });
+  }
+
+  private get floor(): FloorModel {
+    return this.floors[this.floorIndex - 1]!;
+  }
+
+  private get instance(): RoomInstance {
+    return this.floor.instances[this.currentRoom]!;
+  }
+
+  private enterFloor(index: FloorIndex, roomIndex?: number): void {
+    this.floorIndex = index;
+    this.floors[index - 1] ??= generateFloor(
+      index,
+      this.seed,
+      this.difficulty ?? 'normal',
+      this.run.usedBossIds,
+    );
+
+    const floor = this.floor;
+    const library = loadBundledRoomLibrary();
+    this.views = floor.layout.rooms.map((_dungeonRoom, position) => {
+      const instance = floor.instances[position]!;
+      const template = library.find(instance.templateId);
+      if (!template) {
+        throw new Error(`Falta la plantilla ${instance.templateId}`);
+      }
+      const viewTemplate = templateWithResolvedEntities(template, instance.entities);
+      return createRoomView(
+        viewTemplate,
+        instance.shape,
+        GAME_WIDTH,
+        GAME_HEIGHT,
+        instance.entities,
+        new Set(instance.connections),
+      );
+    });
+
+    if (roomIndex !== undefined && roomIndex >= 0 && roomIndex < floor.layout.rooms.length) {
+      this.currentRoom = roomIndex;
+    } else {
+      const start = floor.layout.start;
+      this.currentRoom = floor.layout.rooms.findIndex((room) =>
+        room.cells.some((cell) => cell.x === start.x && cell.y === start.y),
+      );
+      if (this.currentRoom < 0) {
+        this.currentRoom = 0;
+      }
+    }
+    this.view = this.views[this.currentRoom]!;
+    // El índice door → sala es fijo del piso; el caché del minimapa se invalida aquí.
+    this.minimapIndex = roomIndexByCell(floor.layout.rooms);
+    this.cachedMinimap = undefined;
+    this.mapRefreshMs = 0;
+    this.enterRoom();
+  }
+
+  private enterRoom(): void {
+    this.visitedRooms.add(this.currentRoom);
+    const key = roomKey(this.floorIndex, this.floor.layout.rooms[this.currentRoom]!.id);
+    this.cachedRoomKey = key;
+    this.combat = getRoomCombat(
+      this.run,
+      key,
+      combatSpawns(this.view.entities),
+      this.instance.lockDoors,
+      bombRewardSpawns(this.view.entities),
+    );
+    this.cachedRoomLoot = getRoomLoot(this.run, key);
+    // Las rocas rotas y el pedestal forman parte del progreso guardado.
+    breakRocks(this.view, new Set(this.run.brokenRocks.get(key) ?? []));
+    this.ensurePedestal(key);
+    this.pedestalArmed = false;
+    this.clearNotice();
+    this.shotDirection = null;
+
+    this.clearBossSprites();
+    this.player?.destroy(true);
+    this.drawRoom();
+    this.createPlayer();
+    this.setupCamera();
+    this.applyCombatUpdate(0);
+    this.updateHud();
+    this.saveRun();
+  }
+
+  /** Celda fija del pedestal: centro en tesoro, sobre la puerta inferior en jefe. */
+  private pedestalCell(): Point {
+    if (this.instance.special === 'boss') {
+      return bossPedestalCell(this.view);
+    }
+    return {
+      x: (this.view.size.width - 1) / 2,
+      y: (this.view.size.height - 1) / 2,
+    };
+  }
+
+  /** Genera el pedestal con RNG derivado de la sala, solo una vez. */
+  private ensurePedestal(key: string): void {
+    const special = this.instance.special;
+    if (special !== 'treasure' && special !== 'boss') {
+      return;
+    }
+    if (this.run.itemTaken.has(key) || this.run.pedestals.has(key)) {
+      return;
+    }
+    const roomId = this.floor.layout.rooms[this.currentRoom]!.id;
+    const item =
+      special === 'boss'
+        ? bossPedestalItem(
+            this.run,
+            key,
+            this.seed,
+            this.floorIndex,
+            roomId,
+            this.combat.cleared,
+            this.unlockedIds,
+          )
+        : pickItem(
+            'treasure',
+            itemRng(this.seed, this.floorIndex, roomId),
+            undefined,
+            this.unlockedIds,
+          );
+    if (item) {
+      this.run.pedestals.set(key, item.id);
+    }
+  }
+
+  private pedestalItemId(): string | undefined {
+    const special = this.instance.special;
+    if (special !== 'treasure' && special !== 'boss') {
+      return undefined;
+    }
+    if (special === 'boss' && !this.combat.cleared) {
+      return undefined;
+    }
+    const key = roomKey(this.floorIndex, this.floor.layout.rooms[this.currentRoom]!.id);
+    return this.run.itemTaken.has(key) ? undefined : this.run.pedestals.get(key);
+  }
+
+  // ---------------------------------------------------------------- render
+
+  /** Variación determinista por celda: mismo seed siempre da la misma cueva. */
+  private tileNoise(x: number, y: number): number {
+    let hash = Math.imul(x + 1, 73856093) ^ Math.imul(y + 1, 19349663) ^ this.seed * 83492791;
+    hash = Math.imul(hash ^ (hash >>> 13), 1274126177);
+    return (hash >>> 0) % 100;
+  }
+
+  private drawRoom(): void {
+    this.roomLayer?.destroy(true);
+    this.roomLayer = this.add.container(0, 0).setDepth(0);
+    const graphics = this.add.graphics();
+    this.roomLayer.add(graphics);
+
+    const theme = this.floor.theme;
+    const tile = this.view.tileSize;
+    graphics.fillStyle(theme.wall, 1);
+    graphics.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+
+    for (let y = 0; y < this.view.size.height; y += 1) {
+      for (let x = 0; x < this.view.size.width; x += 1) {
+        const px = this.view.offsetX + x * tile;
+        const py = this.view.offsetY + y * tile;
+        const isWall = this.view.grid[y]?.[x] === '#';
+        const noise = this.tileNoise(x, y);
+
+        if (isWall) {
+          graphics.fillStyle(y === 0 ? theme.wall : theme.wallEdge, 1);
+          graphics.fillRect(px, py, tile, tile);
+          graphics.fillStyle(theme.wall, 0.45);
+          graphics.fillRect(px, py + tile - 3, tile, 3);
+          continue;
+        }
+
+        graphics.fillStyle(noise < 38 ? theme.groundAlt : theme.ground, 1);
+        graphics.fillRect(px, py, tile, tile);
+        graphics.lineStyle(1, theme.wall, 0.28);
+        graphics.strokeRect(px, py, tile, tile);
+
+        if (noise < 16) {
+          graphics.fillStyle(noise < 8 ? theme.grass : theme.grassDark, 1);
+          graphics.fillRect(px + tile * 0.24, py + tile * 0.66, 2, 4);
+          graphics.fillRect(px + tile * 0.52, py + tile * 0.76, 2, 3);
+          graphics.fillRect(px + tile * 0.72, py + tile * 0.6, 2, 5);
+        } else if (noise > 92) {
+          graphics.fillStyle(theme.wallEdge, 0.55);
+          graphics.fillRect(px + tile * 0.34, py + tile * 0.42, 3, 2);
+        }
+      }
+    }
+
+    for (const entity of this.view.entities) {
+      const center = cellCenter(this.view, entity);
+      if (entity.type === 'rock') {
+        graphics.fillStyle(0x000000, 0.3);
+        graphics.fillEllipse(
+          center.x + 1,
+          center.y + this.view.tileSize / 3,
+          this.view.tileSize * 0.7,
+          this.view.tileSize * 0.25,
+        );
+        graphics.fillStyle(theme.rock, 1);
+        graphics.fillCircle(center.x, center.y, this.view.tileSize * 0.28);
+        graphics.fillStyle(theme.rockLight, 0.9);
+        graphics.fillCircle(
+          center.x - this.view.tileSize * 0.08,
+          center.y - this.view.tileSize * 0.08,
+          this.view.tileSize * 0.08,
+        );
+        continue;
+      }
+      if (entity.type === 'pit') {
+        graphics.fillStyle(0x050705, 1);
+        graphics.fillEllipse(center.x, center.y, this.view.tileSize * 0.7, this.view.tileSize * 0.5);
+        continue;
+      }
+      if (entity.type === 'enemy' || entity.type === 'boss' || entity.type === 'trap') {
+        continue;
+      }
+      if (
+        entity.type === 'bombReward' &&
+        this.combat.bombRewards.some((reward) => reward.id === entity.id && reward.collected)
+      ) {
+        continue;
+      }
+      const glyph =
+        ({ reward: 'R', bombReward: 'C', activeItem: 'A', decoration: '·' } as Record<
+          string,
+          string
+        >)[entity.type] ?? '·';
+      const color =
+        ({ reward: 0xffe066, bombReward: 0xff9f43, activeItem: 0x8be9fd } as Record<
+          string,
+          number
+        >)[entity.type] ?? 0xd8e6c8;
+      drawPixelText(graphics, glyph, center.x, center.y - 7, {
+        scale: 2,
+        color,
+        align: 'center',
+      });
+    }
+
+    const pedestalId = this.pedestalItemId();
+    if (pedestalId) {
+      this.drawPedestal(graphics, pedestalId);
+    }
+    if (this.stairsActive()) {
+      this.drawStairs(graphics);
+    }
+    this.drawDoors(graphics);
+    this.drawFloorControlHints();
+  }
+
+  /** Pedestal pixelado en el centro; sprite del objeto o círculo C1/C2 de reserva. */
+  private drawPedestal(graphics: Phaser.GameObjects.Graphics, itemId: string): void {
+    const item = getItem(itemId);
+    if (!item) {
+      return;
+    }
+    const center = cellCenter(this.view, this.pedestalCell());
+    const color = item.category === 1 ? 0x8bff7a : 0x8be9fd;
+    graphics.fillStyle(0x000000, 0.35);
+    graphics.fillEllipse(center.x + 1, center.y + 9, 22, 7);
+    graphics.fillStyle(0x7a7062, 1);
+    graphics.fillRect(center.x - 7, center.y + 2, 14, 7);
+    graphics.fillStyle(0xa09480, 1);
+    graphics.fillRect(center.x - 9, center.y + 8, 18, 3);
+
+    // Misma celda, sombra y base; el sprite se añade al contenedor después de
+    // la capa de suelo para conservar el orden de dibujo. Sin textura, círculo.
+    const icon = addItemIcon(this, itemId, center.x, center.y - 4, 20);
+    if (icon) {
+      this.roomLayer?.add(icon);
+      return;
+    }
+
+    graphics.fillStyle(color, 1);
+    graphics.fillCircle(center.x, center.y - 4, 6);
+    drawPixelText(graphics, `C${item.category}`, center.x, center.y - 7, {
+      font: 'counter',
+      scale: 1,
+      color: 0x101018,
+      outline: null,
+      align: 'center',
+    });
+  }
+
+  /** La escalera aparece solo en la sala de jefe ya despejada. */
+  private stairsActive(): boolean {
+    return canDescend(this.instance.special, this.combat.cleared);
+  }
+
+  private drawStairs(graphics: Phaser.GameObjects.Graphics): void {
+    const center = cellCenter(this.view, stairsCell(this.view.size));
+    const tile = this.view.tileSize;
+    const width = Math.round(tile * 0.7);
+    const height = Math.round(tile * 0.5);
+    const left = center.x - width / 2;
+    const top = center.y - height / 2;
+
+    graphics.fillStyle(0x0b080c, 0.9);
+    graphics.fillRect(left - 2, top - 2, width + 4, height + 4);
+    graphics.lineStyle(1, 0xf6e3b4, 0.9);
+    graphics.strokeRect(left - 2, top - 2, width + 4, height + 4);
+
+    for (let step = 0; step < 4; step += 1) {
+      const stepWidth = width - step * (width / 8);
+      graphics.fillStyle(step % 2 === 0 ? 0x7a7062 : 0x9a8f7a, 1);
+      graphics.fillRect(left + (width - stepWidth) / 2, top + step * (height / 8), stepWidth, 3);
+    }
+    drawPixelText(graphics, 'V', center.x, top - 11, {
+      scale: 1,
+      color: 0xffd75e,
+      align: 'center',
+    });
+  }
+
+  private drawFloorControlHints(): void {
+    if (this.floorIndex !== 1 || this.instance.special !== 'start') {
+      return;
+    }
+    // Texto general: usa la misma fuente que los menús (IsaacSans).
+    const graphics = this.add.graphics();
+    this.roomLayer?.add(graphics);
+    for (const hint of FLOOR_CONTROL_HINTS) {
+      const center = cellCenter(this.view, hint);
+      drawPixelText(graphics, hint.keys, center.x, center.y - 12, {
+        font: 'body',
+        scale: 1,
+        color: 0xc9d7ae,
+        outline: 0x1c2a18,
+        align: 'center',
+      });
+      drawPixelText(graphics, hint.action, center.x, center.y + 6, {
+        font: 'body',
+        scale: 1,
+        color: 0xc9d7ae,
+        outline: 0x1c2a18,
+        align: 'center',
+      });
+    }
+  }
+
+  private drawDoors(graphics: Phaser.GameObjects.Graphics): void {
+    const open = canExitRoom(this.combat);
+    for (const direction of ['up', 'down', 'left', 'right'] as const) {
+      for (const slot of this.view.doors[direction]) {
+        const cell = doorCell(this.view, direction, slot);
+        const center = cellCenter(this.view, cell);
+        const size = (this.view.tileSize * 2) / 3;
+        const left = center.x - size / 2;
+        const top = center.y - size / 2;
+
+        if (!effectiveAllowed(slot)) {
+          graphics.fillStyle(0x4a3b34, 1);
+          graphics.fillRect(left, top, size, size);
+          continue;
+        }
+        graphics.fillStyle(open ? 0x8fc63f : 0xe05260, 1);
+        graphics.fillRect(left, top, size, size);
+        if (!open) {
+          graphics.lineStyle(3, 0x2a0d12, 0.9);
+          graphics.lineBetween(left, top, left + size, top + size);
+          graphics.lineBetween(left + size, top, left, top + size);
+        }
+      }
+    }
+  }
+
+  /** Memoiza el parseo del color por variante; el valor es idéntico al original. */
+  private enemyColor(variant: string): number {
+    const hex = getEnemyStats(variant).color;
+    const cached = this.enemyColors.get(hex);
+    if (cached !== undefined) {
+      return cached;
+    }
+    const color = Phaser.Display.Color.HexStringToColor(hex).color;
+    this.enemyColors.set(hex, color);
+    return color;
+  }
+
+  private redrawDynamic(): void {
+    if (!this.dynamicLayer) {
+      return;
+    }
+    const graphics = this.dynamicLayer;
+    graphics.clear();
+
+    for (const sprite of this.bossSprites.values()) {
+      sprite.setVisible(false);
+    }
+
+    for (const enemy of this.combat.enemies) {
+      if (!enemy.alive) {
+        continue;
+      }
+      const center = cellCenter(this.view, enemy);
+      const radius = Math.max(4, enemy.radius * this.view.tileSize);
+      const textureKey = this.bossTextureKey(enemy);
+      let hasSprite = false;
+      if (textureKey && this.textures.exists(textureKey)) {
+        const image =
+          this.bossSprites.get(enemy.id) ?? this.add.image(0, 0, textureKey).setDepth(4);
+        image.setTexture(textureKey).setPosition(center.x, center.y).setVisible(true);
+        fitPmdImage(image, radius * 2);
+        this.bossSprites.set(enemy.id, image);
+        hasSprite = true;
+      }
+      graphics.fillStyle(0x000000, 0.35);
+      graphics.fillEllipse(center.x + 1, center.y + radius * 0.7, radius * 2, radius * 0.7);
+      if (!hasSprite) {
+        graphics.fillStyle(this.enemyColor(enemy.variant), 1);
+        graphics.fillCircle(center.x, center.y, radius);
+        graphics.fillStyle(0x101018, 1);
+        graphics.fillCircle(center.x - radius * 0.3, center.y - radius * 0.2, 1.4);
+        graphics.fillCircle(center.x + radius * 0.3, center.y - radius * 0.2, 1.4);
+      }
+      graphics.fillStyle(0x2a0d12, 1);
+      graphics.fillRect(center.x - radius, center.y - radius - 5, radius * 2, 3);
+      graphics.fillStyle(0x8fc63f, 1);
+      graphics.fillRect(
+        center.x - radius,
+        center.y - radius - 5,
+        (radius * 2 * Math.max(0, enemy.hp)) / enemy.maxHp,
+        3,
+      );
+    }
+
+    for (const projectile of this.combat.projectiles) {
+      const center = cellCenter(this.view, projectile);
+      graphics.fillStyle(0xfff3b0, 1);
+      graphics.fillCircle(center.x, center.y, Math.max(3, projectile.radius * this.view.tileSize));
+    }
+
+    for (const pickup of this.lootState().loot) {
+      if (pickup.collected) {
+        continue;
+      }
+      const center = cellCenter(this.view, pickup);
+      const color = LOOT_COLORS[pickup.type];
+      graphics.fillStyle(0x000000, 0.35);
+      graphics.fillEllipse(center.x + 1, center.y + 5, 14, 5);
+      graphics.fillStyle(color, 1);
+      graphics.fillCircle(center.x, center.y, pickup.type === 'chest' ? 8 : 6);
+      graphics.fillStyle(0x101018, 1);
+      graphics.fillCircle(center.x, center.y, 2);
+    }
+
+    const pedestalId = this.pedestalItemId();
+    if (pedestalId && this.player) {
+      const center = this.pedestalCell();
+      const here = this.playerCell();
+      if (Math.hypot(here.x - center.x, here.y - center.y) <= 1.3) {
+        const item = getItem(pedestalId);
+        const pixel = cellCenter(this.view, center);
+        if (item) {
+          drawPixelText(graphics, item.name, pixel.x, pixel.y - 32, {
+            font: 'body',
+            scale: 1,
+            color: 0xffd75e,
+            align: 'center',
+          });
+          drawPixelText(graphics, item.description.toUpperCase(), pixel.x, pixel.y - 19, {
+            font: 'body',
+            scale: 1,
+            color: 0xf6e3b4,
+            align: 'center',
+          });
+        }
+      }
+    }
+
+    if (this.run.activeCharges > 0 && this.player) {
+      graphics.fillStyle(0x8be9fd, 1);
+      graphics.fillCircle(this.player.x + 12, this.player.y - 10, 4);
+    }
+  }
+
+  /** Clave PMD del jefe según variante y fase (`solo`/`school`), sin tocar stats. */
+  private bossTextureKey(enemy: Combatant): string | null {
+    const folder = enemySpriteFolder(getEnemyStats(enemy.variant), phaseForBoss(enemy));
+    return folder ? pmdTextureKey('jefes', folder) : null;
+  }
+
+  private clearBossSprites(): void {
+    for (const sprite of this.bossSprites.values()) {
+      sprite.destroy();
+    }
+    this.bossSprites.clear();
+  }
+
+  private lootState(): RoomLootState {
+    if (this.cachedRoomLoot?.key === this.cachedRoomKey) {
+      return this.cachedRoomLoot;
+    }
+    const key = roomKey(this.floorIndex, this.floor.layout.rooms[this.currentRoom]!.id);
+    this.cachedRoomKey = key;
+    this.cachedRoomLoot = getRoomLoot(this.run, key);
+    return this.cachedRoomLoot;
+  }
+
+  private createPlayer(): void {
+    const spawn = cellCenter(this.view, resolveSpawn(this.view));
+    // Sombra elíptica acorde al sprite, justo bajo los pies.
+    const shadow = this.add.ellipse(
+      0,
+      PLAYER_RADIUS * 0.9,
+      PLAYER_RADIUS * 3,
+      PLAYER_RADIUS * 1.2,
+      0x000000,
+      0.32,
+    );
+    const sprite = addPmdSprite(
+      this,
+      'personajes',
+      'pichu',
+      'idle',
+      0,
+      0,
+      PLAYER_SPRITE_SIZE,
+    );
+    this.playerSprite = sprite ?? undefined;
+    this.playerIdleSince = this.time.now;
+    this.playerAnimLockUntil = 0;
+    const children: Phaser.GameObjects.GameObject[] = [shadow];
+    if (sprite) {
+      children.push(sprite);
+    } else {
+      children.push(
+        this.add.circle(0, 0, PLAYER_RADIUS, 0xd8e6c8),
+        this.add.circle(-2, -1, 1.3, 0x101810),
+        this.add.circle(2, -1, 1.3, 0x101810),
+      );
+    }
+    this.player = this.add.container(spawn.x, spawn.y, children).setDepth(5);
+  }
+
+  /** Reproduce una animación PMD del jugador; `force` reinicia las de un solo disparo. */
+  private playPlayerAnimation(animation: string, direction?: PmdDirection, force = false): void {
+    const sprite = this.playerSprite;
+    if (!sprite || !this.scene.isActive()) {
+      return;
+    }
+    const key = pmdAnimKey('personajes', 'pichu', animation, direction);
+    if (!this.anims.exists(key)) {
+      return;
+    }
+    if (!force && sprite.anims.currentAnim?.key === key && sprite.anims.isPlaying) {
+      return;
+    }
+    if (force) {
+      sprite.anims.stop();
+    }
+    sprite.play(key);
+  }
+
+  private createHud(): void {
+    this.hudView = new GameHud(this);
+  }
+
+  /** Jefe vivo de la sala actual, usado por la barra superior del HUD. */
+  private activeBoss(): Combatant | undefined {
+    return this.combat.enemies.find((enemy) => enemy.kind === 'boss' && enemy.alive);
+  }
+
+  /** Avisos temporales: dejan de ocupar la pantalla a los 2,4 s. */
+  private showNotice(kind: 'reward' | 'pickup' | 'item', text: string): void {
+    if (kind === 'reward') {
+      this.rewardNotice = text;
+    } else if (kind === 'item') {
+      this.announcementNotice = text;
+    } else {
+      this.pickupNotice = text;
+    }
+    this.noticeTimer?.remove();
+    this.noticeTimer = this.time.delayedCall(2400, () => {
+      this.rewardNotice = '';
+      this.pickupNotice = '';
+      this.announcementNotice = '';
+      this.noticeTimer = undefined;
+      this.updateHud();
+    });
+    this.updateHud();
+  }
+
+  private clearNotice(): void {
+    this.noticeTimer?.remove();
+    this.noticeTimer = undefined;
+    this.rewardNotice = '';
+    this.pickupNotice = '';
+    this.announcementNotice = '';
+  }
+
+  private updateHud(): void {
+    const notice = `${this.rewardNotice}${this.pickupNotice}`.replace(/^ · /, '');
+    const boss = this.activeBoss();
+    const bossName = boss ? getEnemyStats(boss.variant).name : '';
+    const settings = this.settings.readCached();
+
+    this.hudView.update({
+      health: this.run.health,
+      charges: this.run.activeCharges,
+      maxCharges: ACTIVE_CHARGE_MAX,
+      bombs: this.run.bombs,
+      coins: this.run.coins,
+      keys: this.run.keys,
+      cards: this.run.cards,
+      trinket: this.run.trinket,
+      hard: this.run.hard,
+      activeCam: this.activeCamEnabled,
+      elapsedMs: this.run.elapsedMs,
+      score: this.run.score,
+      floor: this.floorIndex,
+      notice,
+      announcement: this.announcementNotice,
+      foundHud: settings.foundHud,
+      stats: this.run.stats,
+      items: this.run.items,
+      showItems: settings.extraHud,
+      minimap: this.minimapCells(),
+      boss: boss
+        ? {
+            name:
+              phaseForBoss(boss) === 'school' ? `${bossName} · CARDUMEN` : bossName,
+            hp: boss.hp,
+            maxHp: boss.maxHp,
+          }
+        : null,
+    });
+  }
+
+  /** Visitadas, reveladas por puerta y ocultas; con centro real de sala grande. */
+  private minimapCells(): MinimapCell[] {
+    const rooms = this.floor.layout.rooms;
+    const visitedKey = [...this.visitedRooms].sort((a, b) => a - b).join(',');
+    const secretsKey = [...this.run.revealedSecrets].sort().join(',');
+    const key = `${this.floorIndex}|${this.currentRoom}|${visitedKey}|${secretsKey}`;
+    if (this.cachedMinimap?.key === key) {
+      return this.cachedMinimap.cells;
+    }
+    if (import.meta.env.DEV) {
+      this.minimapRebuilds += 1;
+    }
+
+    const indexByCell = this.minimapIndex ?? roomIndexByCell(rooms);
+    this.minimapIndex = indexByCell;
+    const revealed = revealedRooms(rooms, this.visitedRooms, indexByCell);
+    const cells: MinimapCell[] = rooms.map((room, index) => {
+      const center = roomCenter(room);
+      const visited = this.visitedRooms.has(index);
+      return {
+        x: center.x,
+        y: center.y,
+        visited,
+        revealed: revealed.has(index),
+        current: index === this.currentRoom,
+        icon: visited ? specialRoomIcon(this.floor.instances[index]?.special ?? 'normal') : null,
+        links: roomLinks(room, indexByCell),
+      };
+    });
+
+    // Salas secretas reveladas a bomba: entran en el mismo grafo visual del mapa.
+    for (const special of this.floor.layout.specials) {
+      const key = secretCellKey(special.cell.x, special.cell.y);
+      if (!this.run.revealedSecrets.has(key)) {
+        continue;
+      }
+      cells.push({
+        x: special.cell.x,
+        y: special.cell.y,
+        visited: false,
+        revealed: true,
+        current: false,
+        icon: specialRoomIcon(special.type),
+        links: [],
+      });
+    }
+    this.cachedMinimap = { key, cells };
+    return cells;
+  }
+
+  private setupCamera(): void {
+    const camera = this.cameras.main;
+    camera.stopFollow();
+    this.camLead = { x: 0, y: 0 };
+    camera.setFollowOffset(0, 0);
+    if (this.view.followCamera && this.player) {
+      camera.setBounds(this.view.offsetX, this.view.offsetY, this.view.widthPx, this.view.heightPx);
+      camera.startFollow(this.player, true, 0.18, 0.18);
+      camera.centerOn(this.player.x, this.player.y);
+    } else {
+      camera.setBounds(0, 0, GAME_WIDTH, GAME_HEIGHT);
+      camera.setScroll(0, 0);
+    }
+    camera.setRoundPixels(true);
+  }
+
+  // ---------------------------------------------------------------- input
+
+  private bindInput(): void {
+    this.wasd = this.input.keyboard?.addKeys({
+      w: 'W',
+      a: 'A',
+      s: 'S',
+      d: 'D',
+    }) as Record<'w' | 'a' | 's' | 'd', Phaser.Input.Keyboard.Key> | undefined;
+
+    this.fireKeys = this.input.keyboard?.addKeys({
+      up: Phaser.Input.Keyboard.KeyCodes.UP,
+      down: Phaser.Input.Keyboard.KeyCodes.DOWN,
+      left: Phaser.Input.Keyboard.KeyCodes.LEFT,
+      right: Phaser.Input.Keyboard.KeyCodes.RIGHT,
+    }) as Record<keyof FireKeyState, Phaser.Input.Keyboard.Key> | undefined;
+
+    this.input.keyboard?.on('keydown', (event: KeyboardEvent) => {
+      // Debug de desarrollo: en la run normal el piso solo cambia con escalera.
+      const debugFloor =
+        event.code === 'Digit1' || event.code === 'Numpad1'
+          ? 1
+          : event.code === 'Digit2' || event.code === 'Numpad2'
+            ? 2
+            : undefined;
+      if (import.meta.env.DEV && event.shiftKey && debugFloor !== undefined) {
+        this.enterFloor(debugFloor as FloorIndex);
+      }
+      // Evita el scroll de la página; el disparo se resuelve en update() con Key.isDown.
+      if (
+        event.code === 'ArrowUp' ||
+        event.code === 'ArrowDown' ||
+        event.code === 'ArrowLeft' ||
+        event.code === 'ArrowRight' ||
+        event.code === 'Space' ||
+        event.code === 'Tab'
+      ) {
+        event.preventDefault();
+      }
+    });
+
+    this.input.keyboard?.on('keydown-SPACE', (event: KeyboardEvent) => {
+      if (!event.repeat) {
+        this.useActive();
+      }
+    });
+    this.input.keyboard?.on('keydown-E', (event: KeyboardEvent) => {
+      if (!event.repeat) {
+        this.useBomb();
+      }
+    });
+    this.input.keyboard?.on('keydown-Q', (event: KeyboardEvent) => {
+      if (!event.repeat) {
+        this.useCard();
+      }
+    });
+    this.input.keyboard?.on('keydown-ESC', () => this.openPause());
+    this.input.keyboard?.on('keydown-TAB', (event: KeyboardEvent) => {
+      if (!event.repeat) {
+        this.openMap();
+      }
+    });
+  }
+
+  private floorName(): string {
+    return this.floorIndex === 1 ? 'ENTRADA' : 'SOTOBOSQUE';
+  }
+
+  /** Mapa ampliado translúcido: la partida sigue activa mientras está abierto. */
+  private openMap(): void {
+    if (this.mapOpen) {
+      return;
+    }
+    this.mapOpen = true;
+    this.mapRefreshMs = 0;
+    this.scene.launch(SCENE_KEYS.Map, {
+      cells: this.minimapCells(),
+      floorName: this.floorName(),
+      floor: this.floorIndex,
+      elapsedMs: this.run.elapsedMs,
+      score: this.run.score,
+      slot: this.slot,
+    });
+  }
+
+  public closeMap(): void {
+    this.mapOpen = false;
+    this.mapRefreshMs = 0;
+  }
+
+  /** Abre el menú de pausa sin perder el estado de la partida. */
+  private openPause(): void {
+    this.saveRun();
+    this.scene.pause();
+    this.scene.launch(SCENE_KEYS.Pause, {
+      slot: this.slot,
+      mode: this.mode,
+      character: this.character,
+      difficulty: this.difficulty,
+      seed: this.seed,
+      floor: this.floorIndex,
+      floorName: this.floorIndex === 1 ? 'ENTRADA' : 'SOTOBOSQUE',
+      room: this.currentRoom + 1,
+      roomCount: this.floor.layout.rooms.length,
+      elapsedMs: this.run.elapsedMs,
+      score: this.run.score,
+      stats: { ...this.run.stats },
+      items: [...this.run.items],
+      bombs: this.run.bombs,
+      coins: this.run.coins,
+      keys: this.run.keys,
+      cards: this.run.cards,
+    });
+  }
+
+  private fire(direction: Point = this.facing): void {
+    const projectile = fireProjectile(this.run, this.combat, this.playerCell(), direction);
+    if (projectile) {
+      this.shotDirection = { ...direction };
+      this.playPlayerAnimation('shock', pmdDirectionFromPoint(direction), true);
+      this.playerAnimLockUntil = this.time.now + 340;
+      // El proyectil se dibuja al final de applyCombatUpdate(), en este mismo frame.
+    }
+  }
+
+  private useBomb(): void {
+    const before = this.combat.bombRewards.filter((reward) => reward.collected).length;
+    if (!placeBomb(this.run, this.combat)) {
+      return;
+    }
+    const explosion = explodeBomb(this.run, this.combat, this.playerCell(), {
+      rocks: this.view.entities
+        .filter((entity) => entity.type === 'rock')
+        .map((entity) => ({ id: entity.id, x: entity.x, y: entity.y })),
+      roomCells: this.floor.layout.rooms[this.currentRoom]!.cells,
+      secretCells: this.floor.layout.specials.map((special) => special.cell),
+      revealedSecrets: this.run.revealedSecrets,
+    });
+    if (explosion.brokenRockIds.length > 0) {
+      breakRocks(this.view, new Set(explosion.brokenRockIds));
+    }
+
+    const parts: string[] = [];
+    const rewards = this.combat.bombRewards.filter((reward) => reward.collected).length - before;
+    if (rewards > 0) {
+      parts.push(`+${rewards} RECOMPENSA(S)`);
+    }
+    if (explosion.enemyIds.length > 0) {
+      explosion.enemyIds.forEach((id) => {
+        const enemy = this.combat.enemies.find((candidate) => candidate.id === id);
+        this.run.score += killScore(enemy?.kind ?? 'enemy');
+      });
+      parts.push(`${explosion.enemyIds.length} ENEMIGO(S)`);
+    }
+    if (explosion.brokenRockIds.length > 0) {
+      parts.push(`${explosion.brokenRockIds.length} ROCA(S)`);
+    }
+    if (explosion.revealedSecretCells.length > 0) {
+      parts.push('SALA SECRETA');
+    }
+    this.showNotice('reward', parts.length > 0 ? ` · ${parts.join(' / ')}` : '');
+    this.drawRoom();
+    this.redrawDynamic();
+    this.updateHud();
+    this.saveRun();
+  }
+
+  private useActive(): void {
+    const result = useActiveItem(this.run, this.combat);
+    this.showNotice('reward', ` · ${result.message}`);
+    if (result.ok) {
+      this.drawRoom();
+      this.saveRun();
+    }
+  }
+
+  private useCard(): void {
+    const result = useCard(this.run, this.combat);
+    this.showNotice('reward', ` · ${result.message}`);
+    if (result.ok) {
+      this.drawRoom();
+      this.saveRun();
+    }
+  }
+
+  private playerCell(): Point {
+    const player = this.player;
+    if (!player) {
+      return { x: 0, y: 0 };
+    }
+    return {
+      x: (player.x - this.view.offsetX) / this.view.tileSize - 0.5,
+      y: (player.y - this.view.offsetY) / this.view.tileSize - 0.5,
+    };
+  }
+
+  update(_time: number, delta: number): void {
+    if (!this.player || this.runOver) {
+      return;
+    }
+
+    // El reloj corre mientras la escena esté activa; la pausa detiene update().
+    this.run.elapsedMs += Math.min(delta, 100);
+    this.hudRefreshMs += delta;
+    if (this.hudRefreshMs >= HUD_REFRESH_MS) {
+      this.hudRefreshMs = 0;
+      this.updateHud();
+    }
+
+    let dx = 0;
+    let dy = 0;
+    if (this.wasd?.a.isDown) {
+      dx -= 1;
+    }
+    if (this.wasd?.d.isDown) {
+      dx += 1;
+    }
+    if (this.wasd?.w.isDown) {
+      dy -= 1;
+    }
+    if (this.wasd?.s.isDown) {
+      dy += 1;
+    }
+    const moving = dx !== 0 || dy !== 0;
+    if (moving) {
+      const length = Math.hypot(dx, dy);
+      this.facing = { x: dx / length, y: dy / length };
+      this.playerFacing =
+        dx !== 0 ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up';
+      this.playerIdleSince = this.time.now;
+      const step = (speedToMoveSpeedPx(this.run.stats.speed) * delta) / 1000;
+      let x = this.player.x;
+      let y = this.player.y;
+      if (this.canOccupy(x + (dx / length) * step, y)) {
+        x += (dx / length) * step;
+      }
+      if (this.canOccupy(x, y + (dy / length) * step)) {
+        y += (dy / length) * step;
+      }
+      this.player.setPosition(x, y);
+      if (this.time.now >= this.playerAnimLockUntil) {
+        this.playPlayerAnimation('walk', this.playerFacing);
+      }
+    } else if (this.time.now >= this.playerAnimLockUntil) {
+      // Quieto: primero idle y, tras un rato, la animación de sueño.
+      const asleep = this.time.now - this.playerIdleSince >= PLAYER_SLEEP_AFTER_MS;
+      this.playPlayerAnimation(asleep ? 'sleep' : 'idle');
+    }
+
+    // Un disparo como máximo por frame; la cadencia decide la tasa real.
+    const direction = resolveFireDirection({
+      up: this.fireKeys?.up.isDown ?? false,
+      down: this.fireKeys?.down.isDown ?? false,
+      left: this.fireKeys?.left.isDown ?? false,
+      right: this.fireKeys?.right.isDown ?? false,
+    });
+    if (direction) {
+      this.fire(direction);
+    }
+
+    const result = this.applyCombatUpdate(delta);
+    if (result.playerDead || totalHealth(this.run.health) === 0) {
+      this.die();
+      return;
+    }
+    if (result.damageTaken > 0 || result.roomCleared) {
+      this.saveRun();
+    }
+    this.collectLoot();
+    this.collectPedestal();
+    this.updateActiveCam(delta);
+    this.checkStairs();
+    if (this.runOver) {
+      return;
+    }
+    this.checkDoor();
+    if (this.mapOpen) {
+      this.mapRefreshMs += delta;
+      if (this.mapRefreshMs >= HUD_REFRESH_MS) {
+        this.mapRefreshMs = 0;
+        const map = this.scene.get(SCENE_KEYS.Map) as
+          | {
+              refresh?: (
+                cells: MinimapCell[],
+                floorName: string,
+                elapsedMs?: number,
+                score?: number,
+              ) => void;
+            }
+          | undefined;
+        map?.refresh?.(
+          this.minimapCells(),
+          this.floorName(),
+          this.run.elapsedMs,
+          this.run.score,
+        );
+        if (import.meta.env.DEV) {
+          this.mapRefreshes += 1;
+        }
+      }
+    }
+  }
+
+  /** Recoge el botín de sala al pasar por encima y actualiza el aviso del HUD. */
+  private collectLoot(): void {
+    const found = collectLootAt(this.run, this.lootState(), this.playerCell(), 0.6);
+    if (found.length === 0) {
+      return;
+    }
+    this.showNotice('pickup', ` · +${found.map((item) => item.label).join('/')}`);
+    this.drawRoom();
+    this.updateHud();
+  }
+
+  /** Recoge el pedestal de tesoro al pasar por encima y actualiza el inventario. */
+  private collectPedestal(): void {
+    const itemId = this.pedestalItemId();
+    if (!itemId || !this.player) {
+      return;
+    }
+    const center = this.pedestalCell();
+    const here = this.playerCell();
+    const distance = Math.hypot(here.x - center.x, here.y - center.y);
+    // Si el jugador aparece sobre el pedestal, debe alejarse antes de poder
+    // recogerlo: así puede verlo y decidir acercarse en vez de recogerlo solo.
+    if (!this.pedestalArmed) {
+      if (distance > 1.5) {
+        this.pedestalArmed = true;
+      }
+      return;
+    }
+    if (distance > 0.7) {
+      return;
+    }
+    const result = applyItem(this.run, itemId);
+    if (!result.ok) {
+      return;
+    }
+    const key = roomKey(this.floorIndex, this.floor.layout.rooms[this.currentRoom]!.id);
+    this.run.itemTaken.set(key, itemId);
+    this.run.items.push(itemId);
+    this.run.pedestals.delete(key);
+    this.run.score += 100;
+    const item = getItem(itemId);
+    const title = (item?.name ?? itemId).toUpperCase();
+    const detail = item?.description ?? describeItemById(itemId) ?? result.message;
+    this.showNotice('item', `${title}\n${detail}`);
+    this.drawRoom();
+    this.redrawDynamic();
+    this.updateHud();
+    this.saveRun();
+  }
+
+  /** Desplaza la cámara hacia el último disparo solo en salas grandes y si está activada. */
+  private updateActiveCam(delta: number): void {
+    const camera = this.cameras.main;
+    const target = activeCamTarget(this.shotDirection ?? { x: 0, y: 0 }, {
+      enabled: this.activeCamEnabled,
+      largeRoom: this.view.followCamera,
+      leadPx: ACTIVE_CAM_LEAD_PX,
+    });
+    this.camLead = approachCamera(this.camLead, target, (ACTIVE_CAM_SPEED_PX * delta) / 1000);
+    // Phaser resta el offset al objetivo seguido: negarlo adelanta la vista.
+    camera.setFollowOffset(-this.camLead.x, -this.camLead.y);
+  }
+
+  private applyCombatUpdate(delta: number) {
+    // Una sola búsqueda de jefe: el mismo objeto se observa tras el update.
+    const bossBefore = this.activeBoss();
+    const bossHpBefore = bossBefore?.hp ?? 0;
+    const enemies = this.combat.enemies;
+    const aliveBefore = this.aliveBefore;
+    if (aliveBefore.length !== enemies.length) {
+      aliveBefore.length = enemies.length;
+    }
+    for (let index = 0; index < enemies.length; index += 1) {
+      aliveBefore[index] = enemies[index]!.alive;
+    }
+
+    const player = this.player;
+    const playerPoint = this.combatPlayer;
+    playerPoint.x = player
+      ? (player.x - this.view.offsetX) / this.view.tileSize - 0.5
+      : 0;
+    playerPoint.y = player
+      ? (player.y - this.view.offsetY) / this.view.tileSize - 0.5
+      : 0;
+    const rewardPoint = this.combatReward;
+    rewardPoint.x = (this.view.size.width - 1) / 2;
+    rewardPoint.y = (this.view.size.height - 1) / 2;
+
+    const result = updateRoomCombat(this.run, this.combat, {
+      deltaMs: delta,
+      player: playerPoint,
+      isWalkable: (x, y) => this.isCombatWalkable(x, y),
+      chargeReward: this.instance.activeCharges,
+      seed: this.seed,
+      rewardPosition: rewardPoint,
+      lootEnabled: this.instance.special !== 'boss',
+    });
+    if (result.roomCleared && this.instance.special === 'boss') {
+      this.ensurePedestal(this.cachedRoomKey);
+    }
+    // La puntuación se deriva de los combatientes que acaban de morir.
+    for (let index = 0; index < enemies.length; index += 1) {
+      if (aliveBefore[index] && !enemies[index]!.alive) {
+        this.run.score += killScore(enemies[index]!.kind);
+      }
+    }
+    if (result.roomCleared) {
+      this.run.score += 50;
+    }
+    if (result.loot) {
+      this.showNotice('reward', ` - BOTIN: ${LOOT_LABELS[result.loot.type]}`);
+    }
+    if (result.damageTaken > 0 && !result.playerDead) {
+      this.playPlayerAnimation('hurt', this.playerFacing, true);
+      this.playerAnimLockUntil = this.time.now + 400;
+    }
+    const bossHpAfter = bossBefore?.alive ? bossBefore.hp : 0;
+    if (
+      result.roomCleared ||
+      result.chargesGained > 0 ||
+      result.damageTaken > 0 ||
+      result.loot ||
+      bossHpAfter !== bossHpBefore
+    ) {
+      this.drawRoom();
+      this.updateHud();
+    }
+    this.redrawDynamic();
+    return result;
+  }
+
+  private isCombatWalkable(x: number, y: number): boolean {
+    if (isWalkable(this.view, x, y)) {
+      return true;
+    }
+    const door = doorAt(this.view, x, y);
+    return (
+      door !== null &&
+      canExitRoom(this.combat) &&
+      this.neighborForConnection(doorConnectionKey(door.direction, door.slot)) !== null
+    );
+  }
+
+  private canOccupy(x: number, y: number): boolean {
+    const halfWidth = PLAYER_HITBOX.width / 2;
+    const halfHeight = PLAYER_HITBOX.height / 2;
+    const samples = [
+      { x, y },
+      { x: x - halfWidth, y: y - halfHeight },
+      { x: x + halfWidth, y: y - halfHeight },
+      { x: x - halfWidth, y: y + halfHeight },
+      { x: x + halfWidth, y: y + halfHeight },
+    ];
+    return samples.every((sample) => {
+      const cell = worldToCell(this.view, sample);
+      if (isWalkable(this.view, cell.x, cell.y)) {
+        return true;
+      }
+      const door = doorAt(this.view, cell.x, cell.y);
+      return (
+        door !== null &&
+      canExitRoom(this.combat) &&
+      this.neighborForConnection(doorConnectionKey(door.direction, door.slot)) !== null
+      );
+    });
+  }
+
+  /** Al pisar la escalera del jefe se desciende de piso o se gana la run. */
+  private checkStairs(): void {
+    if (!this.player || !this.stairsActive()) {
+      return;
+    }
+    if (!onStairs(this.playerCell(), stairsCell(this.view.size))) {
+      return;
+    }
+    this.descend();
+  }
+
+  private descend(): void {
+    if (this.floorIndex === 1) {
+      this.enterFloor(2);
+      return;
+    }
+    this.win();
+  }
+
+  private win(): void {
+    this.closeMap();
+    this.runOver = true;
+    this.slotService.clear(this.slot);
+    this.scene.pause();
+    this.scene.launch(SCENE_KEYS.Victory, this.runEndData());
+  }
+
+  private checkDoor(): void {
+    if (!this.player || !canExitRoom(this.combat)) {
+      return;
+    }
+    const cell = worldToCell(this.view, { x: this.player.x, y: this.player.y });
+    const door = doorAt(this.view, cell.x, cell.y);
+    if (!door) {
+      return;
+    }
+    const key = doorConnectionKey(door.direction, door.slot);
+    const route = this.instance.connectionRoutes[key];
+    if (!route || route.room === this.currentRoom) {
+      return;
+    }
+    this.changeRoom(route.room, route);
+  }
+
+  /** Dos puertas del mismo borde pueden llevar a salas distintas: decide la banda. */
+  private neighborForConnection(key: string): number | null {
+    return this.instance.connectionRoutes[key]?.room ?? null;
+  }
+
+  private changeRoom(nextRoom: number, route: RoomConnectionRoute): void {
+    const target = this.floor.layout.rooms[nextRoom]!;
+    const needsKey =
+      this.floorIndex === 2 && target.special === 'treasure' && !this.visitedRooms.has(nextRoom);
+    if (needsKey && this.run.keys <= 0) {
+      this.showNotice('reward', 'NECESITAS UNA LLAVE');
+      return;
+    }
+    if (needsKey) {
+      this.run.keys -= 1;
+    }
+    this.currentRoom = nextRoom;
+    this.view = this.views[nextRoom]!;
+
+    const targetDirection = route.targetKey.split(':')[0] as DungeonDirection;
+    const matching = this.view.doors[targetDirection].filter(
+      (slot) => slot.allowed && doorConnectionKey(targetDirection, slot) === route.targetKey,
+    );
+    const allowed = this.view.doors[targetDirection].filter((slot) => slot.allowed);
+    const edge =
+      targetDirection === 'up' || targetDirection === 'down'
+        ? this.view.size.width
+        : this.view.size.height;
+    const entry = innerDoorCell(
+      this.view,
+      targetDirection,
+      (matching[0] ?? allowed[0])?.index ?? Math.floor(edge / 2),
+    );
+    this.enterRoom();
+
+    const position = cellCenter(this.view, entry);
+    this.player?.setPosition(position.x, position.y);
+    this.setupCamera();
+  }
+
+  /** Muerte explícita: invalida la partida y entrega el control a DeathScene. */
+  private die(): void {
+    if (this.runOver) {
+      return;
+    }
+    this.closeMap();
+    this.runOver = true;
+    this.slotService.clear(this.slot);
+    // La derrota se muestra antes de entregar el control a DeathScene.
+    this.playPlayerAnimation('faint', undefined, true);
+    this.time.delayedCall(620, () => {
+      this.scene.pause();
+      this.scene.launch(SCENE_KEYS.Death, this.runEndData());
+    });
+  }
+
+  /** Datos compartidos por las pantallas de derrota y victoria. */
+  private runEndData() {
+    return {
+      slot: this.slot,
+      seed: this.seed,
+      floor: this.floorIndex,
+      room: this.currentRoom + 1,
+      roomCount: this.floor.layout.rooms.length,
+      character: this.character,
+      difficulty: this.difficulty,
+      elapsedMs: this.run.elapsedMs,
+      score: this.run.score,
+      stats: { ...this.run.stats },
+      health: { ...this.run.health },
+      bombs: this.run.bombs,
+      coins: this.run.coins,
+      keys: this.run.keys,
+      cards: this.run.cards,
+      activeCharges: this.run.activeCharges,
+      items: [...this.run.items],
+    };
+  }
+}
