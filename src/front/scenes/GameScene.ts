@@ -780,11 +780,6 @@ export class GameScene extends Phaser.Scene {
         }
       }
     }
-
-    if (this.run.activeCharges > 0 && this.player) {
-      graphics.fillStyle(0x8be9fd, 1);
-      graphics.fillCircle(this.player.x + 12, this.player.y - 10, 4);
-    }
   }
 
   /** Clave PMD del jefe según variante y fase (`solo`/`school`), sin tocar stats. */
@@ -1489,6 +1484,10 @@ export class GameScene extends Phaser.Scene {
 
   private descend(): void {
     if (this.floorIndex === 1) {
+      // El mapa es por piso: al bajar se reinicia la exploración para no heredar
+      // salas visitadas ni secretas reveladas del piso anterior.
+      this.visitedRooms.clear();
+      this.run.revealedSecrets.clear();
       this.enterFloor(2);
       return;
     }
