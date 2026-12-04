@@ -21,6 +21,7 @@ import {
   getRoomCombat,
   getRoomLoot,
   placeBomb,
+  revealBombRewards,
   roomKey,
   updateRoomCombat,
   useActiveItem,
@@ -33,7 +34,7 @@ import {
   type RunState,
 } from '@back/core/combat/RoomCombat';
 import { getAllCharacters, getCharacter } from '@back/core/characters/characterCatalog';
-import { generateFloor } from '@back/core/dungeon/FloorGenerator';
+import { generateFloor, revealSecretRoom } from '@back/core/dungeon/FloorGenerator';
 import { resolveFireDirection, type FireKeyState } from '@back/core/input/fireDirection';
 import {
   revealedRooms,
@@ -108,6 +109,10 @@ const PLAYER_HITBOX = { width: 23, height: 28 };
 const PLAYER_SPRITE_SIZE = 56;
 /** Tras este tiempo quieto, Pichu se tumba a dormir. */
 const PLAYER_SLEEP_AFTER_MS = 2500;
+/** Mecha de la bomba: se planta al pulsar y detona pasados dos segundos. */
+const BOMB_FUSE_MS = 2000;
+/** Duración del fogonazo de la explosión. */
+const EXPLOSION_FX_MS = 260;
 
 /** Convierte la dirección cardinal del disparo a la fila PMD correspondiente. */
 function pmdDirectionFromPoint(point: Point): PmdDirection {
@@ -175,6 +180,11 @@ export class GameScene extends Phaser.Scene {
   private cachedRoomLoot?: RoomLootState;
   private cachedMinimap?: { key: string; cells: MinimapCell[] };
   private minimapIndex?: Map<string, number>;
+  /** Bomba plantada, aún sin detonar; solo vive en memoria. */
+  private pendingBomb: { x: number; y: number; roomKey: string; plantedAt: number } | null = null;
+  private bombTimer?: Phaser.Time.TimerEvent;
+  /** Fogonazo de la última explosión, en celdas de la vista actual. */
+  private explosionFx: { cells: Point[]; until: number } | null = null;
   /** Buffers reutilizados por applyCombatUpdate; mismos valores, sin asignar por frame. */
   private aliveBefore: boolean[] = [];
   private readonly combatPlayer: Point = { x: 0, y: 0 };
@@ -213,6 +223,8 @@ export class GameScene extends Phaser.Scene {
 
   create(): void {
     const saved = this.slotService.read(this.slot);
+    this.cancelPendingBomb();
+    this.explosionFx = null;
     this.runOver = false;
     this.floors = [];
     this.visitedRooms.clear();
@@ -318,6 +330,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private enterFloor(index: FloorIndex, roomIndex?: number): void {
+    this.cancelPendingBomb();
     this.floorIndex = index;
     this.floors[index - 1] ??= generateFloor(
       index,
@@ -327,23 +340,13 @@ export class GameScene extends Phaser.Scene {
     );
 
     const floor = this.floor;
+    // Una partida restaurada conserva las secretas ya abiertas: se aplican al
+    // grafo antes de construir las vistas para que sus puertas nazcan abiertas.
+    this.applySavedSecrets(floor);
     const library = loadBundledRoomLibrary();
-    this.views = floor.layout.rooms.map((_dungeonRoom, position) => {
-      const instance = floor.instances[position]!;
-      const template = library.find(instance.templateId);
-      if (!template) {
-        throw new Error(`Falta la plantilla ${instance.templateId}`);
-      }
-      const viewTemplate = templateWithResolvedEntities(template, instance.entities);
-      return createRoomView(
-        viewTemplate,
-        instance.shape,
-        GAME_WIDTH,
-        GAME_HEIGHT,
-        instance.entities,
-        new Set(instance.connections),
-      );
-    });
+    this.views = floor.layout.rooms.map((_dungeonRoom, position) =>
+      this.buildRoomView(position, library),
+    );
 
     if (roomIndex !== undefined && roomIndex >= 0 && roomIndex < floor.layout.rooms.length) {
       this.currentRoom = roomIndex;
@@ -364,7 +367,42 @@ export class GameScene extends Phaser.Scene {
     this.enterRoom();
   }
 
+  private buildRoomView(position: number, library = loadBundledRoomLibrary()): RoomView {
+    const instance = this.floor.instances[position]!;
+    const template = library.find(instance.templateId);
+    if (!template) {
+      throw new Error(`Falta la plantilla ${instance.templateId}`);
+    }
+    const viewTemplate = templateWithResolvedEntities(template, instance.entities);
+    return createRoomView(
+      viewTemplate,
+      instance.shape,
+      GAME_WIDTH,
+      GAME_HEIGHT,
+      instance.entities,
+      new Set(instance.connections),
+    );
+  }
+
+  /** Reabre en el grafo las secretas que la run ya reveló (continuar partida). */
+  private applySavedSecrets(floor: FloorModel): void {
+    if (this.run.revealedSecrets.size === 0) {
+      return;
+    }
+    for (const special of floor.layout.specials) {
+      if (special.roomId === undefined) {
+        continue;
+      }
+      if (!this.run.revealedSecrets.has(secretCellKey(special.cell.x, special.cell.y))) {
+        continue;
+      }
+      revealSecretRoom(floor, special.roomId);
+    }
+  }
+
   private enterRoom(): void {
+    this.cancelPendingBomb();
+    this.explosionFx = null;
     this.visitedRooms.add(this.currentRoom);
     const key = roomKey(this.floorIndex, this.floor.layout.rooms[this.currentRoom]!.id);
     this.cachedRoomKey = key;
@@ -532,6 +570,15 @@ export class GameScene extends Phaser.Scene {
         entity.type === 'bombReward' &&
         this.combat.bombRewards.some((reward) => reward.id === entity.id && reward.collected)
       ) {
+        continue;
+      }
+      if (entity.type === 'reward' && entity.variant === 'coin') {
+        graphics.fillStyle(0x000000, 0.3);
+        graphics.fillEllipse(center.x + 1, center.y + 5, 12, 4);
+        graphics.fillStyle(0xffd75e, 1);
+        graphics.fillCircle(center.x, center.y, 5);
+        graphics.fillStyle(0xb8860b, 1);
+        graphics.fillCircle(center.x, center.y, 2);
         continue;
       }
       const glyph =
@@ -741,6 +788,35 @@ export class GameScene extends Phaser.Scene {
       const center = cellCenter(this.view, projectile);
       graphics.fillStyle(0xfff3b0, 1);
       graphics.fillCircle(center.x, center.y, Math.max(3, projectile.radius * this.view.tileSize));
+    }
+
+    if (this.pendingBomb) {
+      const center = cellCenter(this.view, this.pendingBomb);
+      const age = this.time.now - this.pendingBomb.plantedAt;
+      const pulse = 0.5 + 0.5 * Math.sin(age / 90);
+      const radius = this.view.tileSize * (0.26 + pulse * 0.08);
+      graphics.fillStyle(0x000000, 0.35);
+      graphics.fillEllipse(center.x + 1, center.y + 7, 14, 5);
+      graphics.fillStyle(0x1b1b22, 1);
+      graphics.fillCircle(center.x, center.y, radius);
+      graphics.fillStyle(0x3a3a46, 1);
+      graphics.fillCircle(center.x - radius * 0.3, center.y - radius * 0.3, radius * 0.3);
+      graphics.fillStyle(pulse > 0.5 ? 0xffd75e : 0xff6b3d, 1);
+      graphics.fillCircle(center.x + radius * 0.5, center.y - radius, radius * 0.28);
+    }
+
+    if (this.explosionFx) {
+      if (this.time.now >= this.explosionFx.until) {
+        this.explosionFx = null;
+      } else {
+        for (const cell of this.explosionFx.cells) {
+          const center = cellCenter(this.view, cell);
+          graphics.fillStyle(0xff7a1a, 0.85);
+          graphics.fillCircle(center.x, center.y, this.view.tileSize * 0.55);
+          graphics.fillStyle(0xffe27a, 0.95);
+          graphics.fillCircle(center.x, center.y, this.view.tileSize * 0.3);
+        }
+      }
     }
 
     for (const pickup of this.lootState().loot) {
@@ -965,22 +1041,6 @@ export class GameScene extends Phaser.Scene {
       };
     });
 
-    // Salas secretas reveladas a bomba: entran en el mismo grafo visual del mapa.
-    for (const special of this.floor.layout.specials) {
-      const key = secretCellKey(special.cell.x, special.cell.y);
-      if (!this.run.revealedSecrets.has(key)) {
-        continue;
-      }
-      cells.push({
-        x: special.cell.x,
-        y: special.cell.y,
-        visited: false,
-        revealed: true,
-        current: false,
-        icon: specialRoomIcon(special.type),
-        links: [],
-      });
-    }
     this.cachedMinimap = { key, cells };
     return cells;
   }
@@ -1127,11 +1187,50 @@ export class GameScene extends Phaser.Scene {
   }
 
   private useBomb(): void {
-    const before = this.combat.bombRewards.filter((reward) => reward.collected).length;
+    if (this.pendingBomb) {
+      return;
+    }
     if (!placeBomb(this.run, this.combat)) {
       return;
     }
-    const explosion = explodeBomb(this.run, this.combat, this.playerCell(), {
+    const origin = this.playerCell();
+    const cell = { x: Math.round(origin.x), y: Math.round(origin.y) };
+    this.pendingBomb = {
+      x: cell.x,
+      y: cell.y,
+      roomKey: this.cachedRoomKey,
+      plantedAt: this.time.now,
+    };
+    this.showNotice('reward', ' · BOMBA PLANTADA');
+    this.redrawDynamic();
+    this.updateHud();
+    this.saveRun();
+    this.bombTimer = this.time.delayedCall(BOMB_FUSE_MS, () =>
+      this.detonateBomb(cell, this.cachedRoomKey),
+    );
+  }
+
+  private cancelPendingBomb(): void {
+    this.bombTimer?.remove(false);
+    this.bombTimer = undefined;
+    this.pendingBomb = null;
+  }
+
+  /** Detona la bomba plantada: daño, rocas, recompensas y salas secretas. */
+  private detonateBomb(cell: Point, bombRoomKey: string): void {
+    const pending = this.pendingBomb;
+    this.pendingBomb = null;
+    this.bombTimer = undefined;
+    if (
+      !pending ||
+      pending.roomKey !== bombRoomKey ||
+      bombRoomKey !== this.cachedRoomKey ||
+      this.runOver
+    ) {
+      return;
+    }
+
+    const explosion = explodeBomb(this.run, this.combat, cell, {
       rocks: this.view.entities
         .filter((entity) => entity.type === 'rock')
         .map((entity) => ({ id: entity.id, x: entity.x, y: entity.y })),
@@ -1139,12 +1238,14 @@ export class GameScene extends Phaser.Scene {
       secretCells: this.floor.layout.specials.map((special) => special.cell),
       revealedSecrets: this.run.revealedSecrets,
     });
+    const rewards = revealBombRewards(this.run, this.combat);
+    const secrets = this.openRevealedSecrets(explosion.revealedSecretCells);
     if (explosion.brokenRockIds.length > 0) {
       breakRocks(this.view, new Set(explosion.brokenRockIds));
     }
+    this.explosionFx = { cells: explosion.cells, until: this.time.now + EXPLOSION_FX_MS };
 
     const parts: string[] = [];
-    const rewards = this.combat.bombRewards.filter((reward) => reward.collected).length - before;
     if (rewards > 0) {
       parts.push(`+${rewards} RECOMPENSA(S)`);
     }
@@ -1158,7 +1259,7 @@ export class GameScene extends Phaser.Scene {
     if (explosion.brokenRockIds.length > 0) {
       parts.push(`${explosion.brokenRockIds.length} ROCA(S)`);
     }
-    if (explosion.revealedSecretCells.length > 0) {
+    if (secrets > 0) {
       parts.push('SALA SECRETA');
     }
     this.showNotice('reward', parts.length > 0 ? ` · ${parts.join(' / ')}` : '');
@@ -1166,6 +1267,47 @@ export class GameScene extends Phaser.Scene {
     this.redrawDynamic();
     this.updateHud();
     this.saveRun();
+  }
+
+  /** Abre en el grafo y en las vistas las secretas alcanzadas por la bomba. */
+  private openRevealedSecrets(cells: readonly Point[]): number {
+    if (cells.length === 0) {
+      return 0;
+    }
+    const library = loadBundledRoomLibrary();
+    let opened = 0;
+    for (const cell of cells) {
+      const special = this.floor.layout.specials.find(
+        (candidate) => candidate.cell.x === cell.x && candidate.cell.y === cell.y,
+      );
+      if (!special || special.roomId === undefined) {
+        continue;
+      }
+      const reveal = revealSecretRoom(this.floor, special.roomId);
+      if (!reveal) {
+        continue;
+      }
+      this.views[reveal.roomIndex] = this.buildRoomView(reveal.roomIndex, library);
+      this.views[reveal.parentIndex] = this.buildRoomView(reveal.parentIndex, library);
+      this.restoreViewRocks(reveal.roomIndex);
+      this.restoreViewRocks(reveal.parentIndex);
+      opened += 1;
+    }
+    if (opened > 0) {
+      this.view = this.views[this.currentRoom]!;
+      this.cachedMinimap = undefined;
+    }
+    return opened;
+  }
+
+  /** Reaplica las rocas ya rotas al reconstruir una vista. */
+  private restoreViewRocks(position: number): void {
+    const view = this.views[position];
+    const room = this.floor.layout.rooms[position];
+    if (!view || !room) {
+      return;
+    }
+    breakRocks(view, new Set(this.run.brokenRocks.get(roomKey(this.floorIndex, room.id)) ?? []));
   }
 
   private useActive(): void {

@@ -46,6 +46,8 @@ export interface DungeonRoom {
   doors: Door[];
   shape: DungeonRoomShape;
   special: SpecialRoomType;
+  /** Sala ya generada pero oculta hasta que una bomba abre su puerta. */
+  hidden?: boolean;
 }
 
 export interface SecretRoomPlacement {
@@ -53,6 +55,8 @@ export interface SecretRoomPlacement {
   cell: Position;
   /** Alternativas ordenadas por idoneidad, para elegir una con muros despejados. */
   options?: Position[];
+  /** Índice en `DungeonLayout.rooms` de la sala oculta que representa este hueco. */
+  roomId?: number;
 }
 
 /** Esqueleto de salas: grafo + habitaciones especiales, sin contenido. */

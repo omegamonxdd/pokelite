@@ -3,8 +3,8 @@ import { NORMAL_ROOM_SIZE } from '@back/core/rooms/RoomView';
 import { damageToProjectileDamage } from '@back/core/stats/baseStats';
 import type { RoomCombat, RunState } from '@back/core/combat/RoomCombat';
 
-/** Radio de la explosión en celdas, algo mayor que una bomba clásica. */
-const BOMB_RADIUS_CELLS = 2;
+/** Radio de la explosión en celdas Chebyshev: 1 => área 3x3 centrada en la bomba. */
+export const BOMB_RADIUS_CELLS = 1;
 
 export interface BombRockSource {
   id: string;
@@ -43,7 +43,9 @@ export function secretCellKey(x: number, y: number): string {
 }
 
 function inRadius(origin: Position, target: Position): boolean {
-  return Math.hypot(target.x - origin.x, target.y - origin.y) <= BOMB_RADIUS_CELLS;
+  return (
+    Math.max(Math.abs(target.x - origin.x), Math.abs(target.y - origin.y)) <= BOMB_RADIUS_CELLS
+  );
 }
 
 /** Exige la bomba en el centro del muro que separa la sala de la secreta. */
@@ -65,16 +67,21 @@ function atSecretWall(
     }
     const bandX = cell.x - minX;
     const bandY = cell.y - minY;
-    const width = NORMAL_ROOM_SIZE.width;
-    const height = NORMAL_ROOM_SIZE.height;
+    // Las bandas de una sala multi-celda comparten un muro, así que el paso
+    // entre ellas es el tamaño del bloque menos uno (14x8), no 15x9. Usar el
+    // tamaño completo desplazaba el muro una celda en las salas de 2x2/L.
+    const pitchX = NORMAL_ROOM_SIZE.width - 1;
+    const pitchY = NORMAL_ROOM_SIZE.height - 1;
+    const centerX = Math.floor(pitchX / 2);
+    const centerY = Math.floor(pitchY / 2);
     const wall: Position =
       dx === 1
-        ? { x: (bandX + 1) * width - 1, y: bandY * height + 4 }
+        ? { x: bandX * pitchX + pitchX, y: bandY * pitchY + centerY }
         : dx === -1
-          ? { x: bandX * width, y: bandY * height + 4 }
+          ? { x: bandX * pitchX, y: bandY * pitchY + centerY }
           : dy === 1
-            ? { x: bandX * width + 7, y: (bandY + 1) * height - 1 }
-            : { x: bandX * width + 7, y: bandY * height };
+            ? { x: bandX * pitchX + centerX, y: bandY * pitchY + pitchY }
+            : { x: bandX * pitchX + centerX, y: bandY * pitchY };
     if (Math.hypot(origin.x - wall.x, origin.y - wall.y) <= 1.5) {
       return true;
     }
@@ -106,7 +113,12 @@ export function explodeBomb(
     }
   };
 
-  addCell(origin.x, origin.y);
+  // Área 3x3 exacta centrada en el origen, recortada por el llamador mediante rocks/enemigos.
+  for (let dx = -BOMB_RADIUS_CELLS; dx <= BOMB_RADIUS_CELLS; dx += 1) {
+    for (let dy = -BOMB_RADIUS_CELLS; dy <= BOMB_RADIUS_CELLS; dy += 1) {
+      addCell(origin.x + dx, origin.y + dy);
+    }
+  }
   for (const enemy of combat.enemies) {
     if (!enemy.alive || !inRadius(origin, enemy)) {
       continue;

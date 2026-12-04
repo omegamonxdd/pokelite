@@ -7,6 +7,7 @@ import type {
   DungeonRoomShape,
   FloorIndex,
   Position,
+  SecretRoomPlacement,
 } from '@back/core/dungeon/types';
 
 /** Cuadrícula lógica de salas. El centro exacto es la sala inicial. */
@@ -456,16 +457,64 @@ function assignSpecials(
     if (cellKey(cell) === cellKey(superSecret.cell) || touchesBoss(cell)) {
       continue;
     }
+    // Una sola sala vecina: así el muro que abre la bomba cae siempre en el
+    // borde exterior de esa sala y no en la cara cóncava de una L.
     const neighbors = neighborIds(cell, occupied);
-    if (neighbors.length === 0) {
+    if (neighbors.length !== 1) {
       continue;
     }
-    const distance = Math.max(...neighbors.map((id) => distances.get(id) ?? 0));
-    secretCandidates.push({ cell, score: neighbors.length * 100 + distance + rng.next() / 1000 });
+    const distance = distances.get(neighbors[0]!) ?? 0;
+    secretCandidates.push({ cell, score: distance + rng.next() / 1000 });
   }
   secretCandidates.sort((a, b) => b.score - a.score);
   const secret = secretCandidates[0];
   if (!secret) {
+    return null;
+  }
+
+  const hasParent = (cell: Position): boolean => {
+    for (const direction of DIRECTIONS) {
+      const from = add(cell, VECTORS[direction]);
+      if (occupied.has(cellKey(from))) {
+        return true;
+      }
+    }
+    return false;
+  };
+
+  // Las secretas son salas reales desde la generación; empiezan ocultas, sin
+  // puerta en el grafo, y la conexión se añade al detonar una bomba en el muro.
+  const appendHiddenRoom = (
+    type: 'secret' | 'superSecret',
+    cell: Position,
+    options: Position[],
+  ): SecretRoomPlacement | null => {
+    if (!hasParent(cell)) {
+      return null;
+    }
+    const roomId = rooms.length;
+    rooms.push({
+      id: roomId,
+      cells: [cell],
+      doors: [],
+      shape: '1x1',
+      special: type,
+      hidden: true,
+    });
+    return { type, cell, options, roomId };
+  };
+
+  const superPlacement = appendHiddenRoom(
+    'superSecret',
+    superSecret.cell,
+    superCandidates.slice(0, 8).map((item) => item.cell),
+  );
+  const secretPlacement = appendHiddenRoom(
+    'secret',
+    secret.cell,
+    secretCandidates.slice(0, 8).map((item) => item.cell),
+  );
+  if (!superPlacement || !secretPlacement) {
     return null;
   }
 
@@ -478,19 +527,8 @@ function assignSpecials(
     gridSize: DUNGEON_GRID_SIZE,
     start,
     rooms,
-    specials: [
-      {
-        type: 'superSecret',
-        cell: superSecret.cell,
-        options: superCandidates.slice(0, 8).map((item) => item.cell),
-      },
-      {
-        type: 'secret',
-        cell: secret.cell,
-        options: secretCandidates.slice(0, 8).map((item) => item.cell),
-      },
-    ],
-    deadEnds: rooms.filter((room) => room.doors.length === 1).length,
+    specials: [superPlacement, secretPlacement],
+    deadEnds: rooms.filter((room) => !room.hidden && room.doors.length === 1).length,
   };
 }
 

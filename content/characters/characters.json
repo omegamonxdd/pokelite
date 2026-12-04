@@ -5,17 +5,17 @@
     "sprite": 172,
     "spriteFolder": "pichu",
     "hearts": 3,
-    "bombs": 3,
-    "coins": 0,
+    "bombs": 0,
+    "coins": 3,
     "keys": 0,
     "cards": 0,
     "startingItems": [],
     "stats": {
       "speed": 1,
-      "tears": 5.55,
-      "damage": 1,
-      "range": 10.8,
-      "shotSpeed": 9,
+      "tears": 2.75,
+      "damage": 3.2,
+      "range": 7.5,
+      "shotSpeed": 8,
       "luck": 0
     }
   }

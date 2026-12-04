@@ -57,7 +57,7 @@ describe('catálogo de objetos pasivos', () => {
     expect(getItem('6')?.effects).toEqual([
       { type: 'damage', amount: 1 },
       { type: 'tears', amount: 0.1 },
-      { type: 'speed', amount: -0.3 },
+      { type: 'speed', amount: -0.1 },
     ]);
   });
 
@@ -113,24 +113,26 @@ describe('catálogo de objetos pasivos', () => {
 
   it('PROTEINA, CARBOHIDRATOS y PP UP cambian las stats reales de la run', () => {
     const run = createRunState();
+    const base = { ...run.stats };
     expect(applyItem(run, '2').ok).toBe(true);
-    expect(run.stats.damage).toBe(2);
+    expect(run.stats.damage).toBeCloseTo(base.damage + 1, 5);
     expect(applyItem(run, '3').ok).toBe(true);
-    expect(run.stats.speed).toBe(1.2);
+    expect(run.stats.speed).toBeCloseTo(base.speed + 0.2, 5);
     expect(applyItem(run, '4').ok).toBe(true);
-    expect(run.stats.tears).toBe(5.85);
+    expect(run.stats.tears).toBeCloseTo(base.tears + 0.3, 5);
   });
 
   it('aplica los efectos del pool de jefe en orden, con negativos', () => {
     const bandana = createRunState();
+    const base = { ...bandana.stats };
     expect(applyItem(bandana, '5').ok).toBe(true);
-    expect(bandana.stats.speed).toBe(1.3);
+    expect(bandana.stats.speed).toBeCloseTo(base.speed + 0.3, 5);
 
     const ribbon = createRunState();
     expect(applyItem(ribbon, '6').ok).toBe(true);
-    expect(ribbon.stats.damage).toBe(2);
-    expect(ribbon.stats.tears).toBe(5.65);
-    expect(ribbon.stats.speed).toBe(0.7);
+    expect(ribbon.stats.damage).toBeCloseTo(base.damage + 1, 5);
+    expect(ribbon.stats.tears).toBeCloseTo(base.tears + 0.1, 5);
+    expect(ribbon.stats.speed).toBeCloseTo(base.speed - 0.1, 5);
   });
 
   it('descarta efectos corruptos pero acepta valores negativos en stats', () => {

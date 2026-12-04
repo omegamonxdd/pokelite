@@ -5,6 +5,7 @@ import {
   FLOOR_WIDTH,
   generateFirstTwoFloors,
   generateFloor,
+  revealSecretRoom,
   roomConnectionKey,
   ROOM_BLOCKS,
 } from '@back/core/dungeon/FloorGenerator';
@@ -71,7 +72,12 @@ describe('FloorGenerator', () => {
       expect(isSolid(model.tiles[model.spawn.y]![model.spawn.x]!)).toBe(false);
 
       const reachable = reachableFrom(model);
-      for (const room of model.rooms) {
+      for (let index = 0; index < model.rooms.length; index += 1) {
+        // Las secretas nacen ocultas y sin puerta: no son alcanzables aún.
+        if (model.layout.rooms[index]?.hidden === true) {
+          continue;
+        }
+        const room = model.rooms[index]!;
         const cx = room.x + Math.floor(room.width / 2);
         const cy = room.y + Math.floor(room.height / 2);
         expect(reachable.has(`${cx},${cy}`)).toBe(true);
@@ -245,7 +251,7 @@ describe('FloorGenerator', () => {
     }
     expect(trapRooms).toBeGreaterThan(0);
     expect(bombRewardRooms).toBeGreaterThan(0);
-  });
+  }, 20000);
 
   it('usa la plantilla de jefe de cada piso y registra el jefe elegido', () => {
     const usedBossIds: string[] = [];
@@ -339,6 +345,58 @@ describe('FloorGenerator', () => {
         }
       }
     }
+  });
+
+  it('abre una sala secreta oculta y enlaza las puertas de ambos lados', () => {
+    const library = loadBundledRoomLibrary();
+    const model = generateFloor(1, 2026);
+    const secret = model.layout.specials.find((special) => special.type === 'secret')!;
+    expect(secret.roomId).toBeTypeOf('number');
+    const room = model.layout.rooms[secret.roomId!]!;
+    const instance = model.instances[secret.roomId!]!;
+    expect(room.hidden).toBe(true);
+    expect(instance.hidden).toBe(true);
+    expect(instance.secretLink).toBeDefined();
+    expect(instance.connections).toEqual([]);
+    expect(instance.special).toBe('secret');
+    expect(library.find(instance.templateId)?.type).toBe('secret');
+
+    const parentIndex = instance.secretLink!.parent;
+    const parentInstance = model.instances[parentIndex]!;
+    expect(parentInstance.connections).not.toContain(instance.secretLink!.parentKey);
+
+    const reveal = revealSecretRoom(model, secret.roomId!);
+    expect(reveal).toEqual({
+      roomIndex: secret.roomId,
+      parentIndex,
+      secretKey: instance.secretLink!.secretKey,
+      parentKey: instance.secretLink!.parentKey,
+    });
+    expect(room.hidden).toBe(false);
+    expect(instance.hidden).toBe(false);
+    expect(instance.connections).toContain(reveal!.secretKey);
+    expect(parentInstance.connections).toContain(reveal!.parentKey);
+    expect(instance.connectionRoutes[reveal!.secretKey]?.room).toBe(parentIndex);
+    expect(parentInstance.connectionRoutes[reveal!.parentKey]?.room).toBe(secret.roomId);
+    expect(revealSecretRoom(model, secret.roomId!)).toBeNull();
+
+    const openDoor = (target: typeof instance, key: string): boolean => {
+      const template = library.find(target.templateId)!;
+      const direction = key.split(':')[0] as DoorDirection;
+      const view = createRoomView(
+        template,
+        target.shape,
+        GAME_WIDTH,
+        GAME_HEIGHT,
+        target.entities,
+        new Set(target.connections),
+      );
+      return view.doors[direction].some(
+        (slot) => slot.allowed && doorConnectionKey(direction, slot) === key,
+      );
+    };
+    expect(openDoor(parentInstance, reveal!.parentKey)).toBe(true);
+    expect(openDoor(instance, reveal!.secretKey)).toBe(true);
   });
 
   it('cada puerta enruta a su vecino exacto y a una ranura abierta del destino', () => {

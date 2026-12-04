@@ -113,14 +113,15 @@ describe('RoomClearReward (Fase 9)', () => {
     };
     const room = createRoomLoot('1:7');
     room.loot.push(pickup);
+    const coins = lootTarget.coins;
 
     expect(collectLootAt(lootTarget, room, { x: 7, y: 4 })).toEqual([
       { type: 'coin', label: 'MONEDA' },
     ]);
-    expect(lootTarget.coins).toBe(1);
+    expect(lootTarget.coins).toBe(coins + 1);
     expect(collectLootAt(lootTarget, room, { x: 7, y: 4 })).toEqual([]);
     expect(applyLootPickup(lootTarget, pickup)).toBeNull();
-    expect(lootTarget.coins).toBe(1);
+    expect(lootTarget.coins).toBe(coins + 1);
   });
 
   it('el cofre entrega su contenido y el corazón cura medias vidas', () => {

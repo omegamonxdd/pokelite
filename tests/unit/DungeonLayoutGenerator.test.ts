@@ -86,13 +86,14 @@ describe('DungeonLayoutGenerator', () => {
           const repeat = generateDungeonLayout({ depth, seed, difficulty });
 
           expect(layout).toEqual(repeat);
-          expect(layout.rooms.length).toBe(layout.targetRooms);
-          expect(layout.rooms.length).toBeLessThanOrEqual(35);
+          const visibleRooms = layout.rooms.filter((room) => !room.hidden);
+          expect(visibleRooms.length).toBe(layout.targetRooms);
+          expect(layout.rooms.length).toBeLessThanOrEqual(37);
           expect(layout.rooms[0]?.cells).toEqual([
             { x: Math.floor(DUNGEON_GRID_SIZE / 2), y: Math.floor(DUNGEON_GRID_SIZE / 2) },
           ]);
           expect(layout.deadEnds).toBeGreaterThanOrEqual(minimumDeadEnds(depth));
-          expect(distances(layout).size).toBe(layout.rooms.length);
+          expect(distances(layout).size).toBe(visibleRooms.length);
         }
       }
     }
@@ -125,13 +126,16 @@ describe('DungeonLayoutGenerator', () => {
         }
       }
 
-      const specials = layout.rooms.filter((room) => room.special !== 'normal');
+      const specials = layout.rooms.filter(
+        (room) => room.special !== 'normal' && !room.hidden,
+      );
       expect(specials).toHaveLength(REQUIRED_DEAD_END_SPECIALS.length + 1);
       expect(specials.filter((room) => room.special === 'boss')).toHaveLength(1);
       for (const type of REQUIRED_DEAD_END_SPECIALS) {
         expect(specials.filter((room) => room.special === type)).toHaveLength(1);
       }
       expect(layout.specials.map((item) => item.type).sort()).toEqual(['secret', 'superSecret']);
+      expect(layout.rooms.filter((room) => room.hidden)).toHaveLength(2);
 
       const dist = distances(layout);
       const boss = specials.find((room) => room.special === 'boss')!;
@@ -139,7 +143,11 @@ describe('DungeonLayoutGenerator', () => {
         expect(dist.get(boss.id) ?? 0).toBeGreaterThanOrEqual(dist.get(deadEnd.id) ?? 0);
       }
       for (const secret of layout.specials) {
-        expect(occupied.has(key(secret.cell))).toBe(false);
+        expect(
+          layout.rooms.some(
+            (room) => room.hidden === true && key(room.cells[0]!) === key(secret.cell),
+          ),
+        ).toBe(true);
       }
     }
   });

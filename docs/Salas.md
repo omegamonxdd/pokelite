@@ -23,6 +23,8 @@ Una sala nace como plantilla JSON, se valida al construir la librería, se insta
 | `doors` | `RoomDoorMask` por dirección. Cada `DoorSlot` tiene `index`, `allowed`, `edgeCell`, `forceOpen` y el derivado `autoBlocked` (`src/back/core/rooms/doorSlots.ts`). |
 | `entity` | `fixed` con `variant` o `random` con `group` y `options` ponderadas. Rocas y huecos bloquean el paso. |
 | `template` | `RoomTemplate` serializable: id, type, biome, floor, weight, shape, size, grid, doors, entities, `lockDoors` y `activeCharges`. |
+| `hidden` | `DungeonRoom` opcional: la sala existe en `layout.rooms` desde la generación, pero nace sin puertas y con `hidden: true`. Una bomba en el muro compartido llama a `revealSecretRoom` y añade la puerta a ambos lados. |
+| `secretLink` | En `RoomInstance`: índice de la sala padre y claves de la puerta vista desde cada lado. Se calcula al construir las instancias, antes de que la bomba revele la sala. |
 | id de sala | `template.id`, único en la librería. Al instanciar, cada entidad pasa a `roomId:entityId` (`src/back/core/rooms/RoomInstance.ts`). |
 | bioma / piso | `FloorIndex` 1 o 2; `BIOME_FLOOR` ata cada bioma a su piso (`src/back/core/rooms/types.ts`). El tema visual vive en `FLOOR_THEMES` (`src/back/core/dungeon/FloorGenerator.ts`). |
 
@@ -58,6 +60,17 @@ La forma `L` recorta su cuadrante inferior derecho; es el único muro interior p
 4. Validar con `importTemplate` (`src/back/core/rooms/importTemplate.ts`) o abrir el editor. El glob incluye el archivo automáticamente; no hay que registrarlo.
 
 `RoomLibrary.query` excluye las plantillas `start` de la selección aleatoria salvo que se pida explícitamente ese tipo, así que la sala inicial no sale por sorteo.
+
+## Salas secretas
+
+Las secretas usan el mismo sistema que cualquier sala: son `DungeonRoom` reales con su plantilla, sus entidades y su vista. La diferencia es que `DungeonLayoutGenerator.assignSpecials` las añade al final de `layout.rooms` con `hidden: true` y `doors: []`, de modo que los índices, el guardado y el minimapa no cambian de forma.
+
+1. `FloorGenerator.buildInstances` marca la instancia como `hidden` y guarda un `secretLink` con el índice del padre y las claves de la puerta en ambos lados.
+2. La sala no se revela hasta que una bomba detona en el centro del muro compartido (`src/back/core/combat/bombExplosion.ts`).
+3. `revealSecretRoom` añade la puerta a los dos extremos del grafo, limpia `hidden` y recalcula `connections`/`connectionRoutes` con el filtro de ranuras de cada plantilla.
+4. `GameScene` reconstruye las vistas del padre y de la secreta para que la puerta quede abierta y se pueda entrar.
+
+Las plantillas secretas incluidas son `content/rooms/secret-pradera-01.json`, `secret-sotobosque-01.json` y `secret-editor-01.json`. Las dos primeras son layouts provisionales con tres recompensas `coin`; la tercera se creó con el editor y usa el mismo sistema de plantillas. Si el piso no encuentra una plantilla de tipo `secret`, el fallback de `pickRoomTemplate` usa una normal; la sala sigue siendo revelable por bomba.
 
 ## Editor de salas
 

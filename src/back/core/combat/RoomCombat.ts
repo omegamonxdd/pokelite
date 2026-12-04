@@ -382,7 +382,7 @@ export function grantActiveCharges(run: RunState, amount: number): number {
 }
 
 /** Canjea las recompensas ocultas de la sala. Devuelve cuántas se revelaron. */
-function revealBombRewards(run: RunState, combat: RoomCombat): number {
+export function revealBombRewards(run: RunState, combat: RoomCombat): number {
   let revealed = 0;
   for (const reward of combat.bombRewards) {
     if (reward.collected) {
@@ -401,7 +401,7 @@ function revealBombRewards(run: RunState, combat: RoomCombat): number {
   return revealed;
 }
 
-/** Gasta una bomba, abre las puertas y revela las recompensas ocultas. */
+/** Gasta una bomba y abre las puertas; la explosión y revelado ocurren al detonar. */
 export function placeBomb(run: RunState, combat: RoomCombat): boolean {
   if (run.bombs <= 0 || combat.bombPlaced) {
     return false;
@@ -409,7 +409,6 @@ export function placeBomb(run: RunState, combat: RoomCombat): boolean {
   run.bombs -= 1;
   combat.bombPlaced = true;
   combat.locked = false;
-  revealBombRewards(run, combat);
   return true;
 }
 

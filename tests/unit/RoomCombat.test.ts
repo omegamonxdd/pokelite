@@ -11,6 +11,7 @@ import {
   getRoomLoot,
   grantActiveCharges,
   placeBomb,
+  revealBombRewards,
   roomKey,
   updateRoomCombat,
   ACTIVE_CHARGE_MAX,
@@ -88,6 +89,7 @@ describe('RoomCombat (Fase 6)', () => {
 
   it('la bomba gasta una unidad y abre inmediatamente las puertas', () => {
     const run = createRunState();
+    run.bombs = STARTING_BOMBS;
     const combat = combatWith([slime]);
 
     expect(placeBomb(run, combat)).toBe(true);
@@ -103,7 +105,7 @@ describe('RoomCombat (Fase 6)', () => {
   });
 
   it('el disparo tiene dirección normalizada y respeta la cadencia de disparo', () => {
-    const run = createRunState();
+    const run = createRunState({ stats: { ...BASE_STATS } });
     const combat = combatWith([]);
     expect(fireProjectile(run, combat, { x: 1, y: 1 }, { x: 3, y: 4 })).toMatchObject({
       vx: expect.closeTo(BASE_STATS.shotSpeed * 0.6, 4),
@@ -178,7 +180,7 @@ describe('RoomCombat (Fase 6)', () => {
   });
 
   it('no dispara dos veces al reanudar el fuego tras un rato sin disparar', () => {
-    const run = createRunState();
+    const run = createRunState({ stats: { ...BASE_STATS } });
     const combat = combatWith([]);
     const cooldown = tearsToCooldownMs(run.stats.tears);
     const options = {
@@ -440,8 +442,9 @@ describe('RoomCombat (Fase 7)', () => {
     ]);
   });
 
-  it('la bomba revela las recompensas ocultas una sola vez', () => {
+  it('la bomba revela las recompensas ocultas una sola vez al detonar', () => {
     const run = createRunState();
+    run.bombs = STARTING_BOMBS;
     run.health.red = 2;
     const combat = combatWith([slime], true, [
       { id: 'r:potion', variant: 'potion', x: 5, y: 4 },
@@ -450,22 +453,31 @@ describe('RoomCombat (Fase 7)', () => {
     expect(combat.bombRewards.map((reward) => reward.collected)).toEqual([false, false]);
 
     expect(placeBomb(run, combat)).toBe(true);
+    // Plantar la bomba no entrega nada: el botín se canjea al detonar.
+    expect(combat.bombRewards.every((reward) => !reward.collected)).toBe(true);
+    expect(run.health.red).toBe(2);
+    expect(run.activeCharges).toBe(0);
+
+    expect(revealBombRewards(run, combat)).toBe(2);
     expect(run.health.red).toBe(4);
     expect(run.activeCharges).toBe(1);
     expect(run.bombs).toBe(STARTING_BOMBS - 1);
     expect(combat.bombRewards.every((reward) => reward.collected)).toBe(true);
 
+    expect(revealBombRewards(run, combat)).toBe(0);
     expect(placeBomb(run, combat)).toBe(false);
     expect(run.health.red).toBe(4);
     expect(run.activeCharges).toBe(1);
   });
 
-  it('una recompensa de Poké Ball devuelve la bomba gastada', () => {
+  it('una recompensa de Poké Ball devuelve la bomba gastada al detonar', () => {
     const run = createRunState();
+    run.bombs = STARTING_BOMBS;
     const combat = combatWith([], false, [
       { id: 'r:ball', variant: 'poke-ball', x: 5, y: 4 },
     ]);
     expect(placeBomb(run, combat)).toBe(true);
+    expect(revealBombRewards(run, combat)).toBe(1);
     expect(run.bombs).toBe(STARTING_BOMBS);
     expect(combat.bombRewards[0]!.collected).toBe(true);
   });

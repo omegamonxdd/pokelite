@@ -24,6 +24,16 @@ export interface RoomConnectionRoute {
   targetKey: string;
 }
 
+/** Necesario para abrir el muro oculto cuando explota la bomba. */
+export interface RoomSecretLink {
+  /** Índice de la sala padre en el piso. */
+  parent: number;
+  /** Clave de la puerta vista desde esta sala oculta. */
+  secretKey: string;
+  /** Clave de la misma puerta vista desde la sala padre. */
+  parentKey: string;
+}
+
 export interface RoomInstance {
   roomId: number;
   templateId: string;
@@ -37,6 +47,10 @@ export interface RoomInstance {
   connections: string[];
   /** Misma información con el destino exacto de cada clave (banda incluida). */
   connectionRoutes: Record<string, RoomConnectionRoute>;
+  /** Sala oculta hasta que una bomba revele su celda. */
+  hidden?: boolean;
+  /** Enlace latente hacia la sala padre; se activa al revelar la secreta. */
+  secretLink?: RoomSecretLink;
 }
 
 /** Resuelve el peso de un marcador aleatorio sin consumir RNG en las entidades fijas. */

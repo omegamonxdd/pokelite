@@ -63,6 +63,32 @@ describe('explodeBomb', () => {
     expect(result.revealedSecretCells).toEqual([]);
   });
 
+  it('usa el paso entre bandas para el muro de salas multi-celda', () => {
+    const run = createRunState();
+    const combat = combatWithEnemies();
+    const twoByOne = [
+      { x: 0, y: 0 },
+      { x: 1, y: 0 },
+    ];
+    const right = explodeBomb(run, combat, { x: 27, y: 4 }, {
+      roomCells: twoByOne,
+      secretCells: [{ x: 2, y: 0 }],
+    });
+    expect(right.revealedSecretCells).toEqual([{ x: 2, y: 0 }]);
+
+    const twoByTwo = [
+      { x: 0, y: 0 },
+      { x: 1, y: 0 },
+      { x: 0, y: 1 },
+      { x: 1, y: 1 },
+    ];
+    const down = explodeBomb(run, combat, { x: 21, y: 15 }, {
+      roomCells: twoByTwo,
+      secretCells: [{ x: 1, y: 2 }],
+    });
+    expect(down.revealedSecretCells).toEqual([{ x: 1, y: 2 }]);
+  });
+
   it('las rocas rotas dejan de bloquear y se dibujan como suelo', () => {
     const view = {
       grid: ['###', '###', '###'],

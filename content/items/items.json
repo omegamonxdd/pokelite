@@ -13,7 +13,7 @@
     "id": "2",
     "apiId": "protein",
     "name": "PROTEINA",
-    "description": "+1 de dano en cada proyectil.",
+    "description": "+1 de dmg.",
     "category": 2,
     "pools": ["treasure"],
     "effect": { "type": "damage", "amount": 1 },
@@ -53,13 +53,13 @@
     "id": "6",
     "apiId": "choice-band",
     "name": "CINTA ELECCIÓN",
-    "description": "+1 de daño, +0.1 de cadencia, -0.3 de velocidad.",
+    "description": "+1 de daño, +0.1 de cadencia, -0.1 de velocidad.",
     "category": 2,
     "pools": ["boss"],
     "effects": [
       { "type": "damage", "amount": 1 },
       { "type": "tears", "amount": 0.1 },
-      { "type": "speed", "amount": -0.3 }
+      { "type": "speed", "amount": -0.1 }
     ],
     "unlock": { "kind": "base" }
   }

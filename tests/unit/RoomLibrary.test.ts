@@ -46,7 +46,7 @@ function makeTemplate(id: string, weight: number): RoomTemplate {
 describe('RoomLibrary', () => {
   it('carga y valida las plantillas incluidas en el repositorio', () => {
     const library = loadBundledRoomLibrary();
-    expect(library.size).toBe(12);
+    expect(library.size).toBe(15);
     expect(library.all().map((template) => template.type).sort()).toEqual([
       'boss',
       'boss',
@@ -55,6 +55,9 @@ describe('RoomLibrary', () => {
       'normal',
       'normal',
       'normal',
+      'secret',
+      'secret',
+      'secret',
       'start',
       'start',
       'trap',
@@ -72,6 +75,8 @@ describe('RoomLibrary', () => {
       'normal',
       'normal',
       'normal',
+      'secret',
+      'secret',
       'trap',
       'treasure',
     ]);
@@ -80,7 +85,7 @@ describe('RoomLibrary', () => {
     expect(library.query({ type: 'treasure' })).toHaveLength(2);
     expect(library.query({ shape: '2x2' })[0]?.activeCharges).toBe(2);
     // Las salas iniciales quedan fuera de las consultas sin `type`.
-    expect(library.query({ biome: 'cueva-pradera-sotobosque' })).toHaveLength(4);
+    expect(library.query({ biome: 'cueva-pradera-sotobosque' })).toHaveLength(5);
     expect(
       library
         .query({ type: 'treasure' })

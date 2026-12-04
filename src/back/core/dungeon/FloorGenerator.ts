@@ -11,6 +11,7 @@ import {
   resolveRoomEntities,
   type RoomConnectionRoute,
   type RoomInstance,
+  type RoomSecretLink,
 } from '@back/core/rooms/RoomInstance';
 import type { RoomTemplate } from '@back/core/rooms/types';
 import { SeededRng } from '@back/core/rng/SeededRng';
@@ -472,6 +473,71 @@ function roomConnectionRouting(
   return { connections: [...keys], routes };
 }
 
+/** Clave de conexión de una puerta concreta vista desde una sala. */
+function doorKeyFor(room: DungeonRoom, from: Position, to: Position): string {
+  const link = doorConnection(room, { from, to });
+  return connectionKey(link.direction, link.band, link.inner);
+}
+
+/** Enlace latente de una sala oculta con la sala que comparte su muro. */
+function secretLinkFor(layout: DungeonLayout, hiddenIndex: number): RoomSecretLink | null {
+  const hidden = layout.rooms[hiddenIndex]!;
+  const cell = hidden.cells[0];
+  if (!cell) {
+    return null;
+  }
+  for (const direction of DIRECTIONS) {
+    const neighbor = { x: cell.x + direction.x, y: cell.y + direction.y };
+    const parentIndex = layout.rooms.findIndex(
+      (room, index) =>
+        index !== hiddenIndex &&
+        room.hidden !== true &&
+        room.cells.some((candidate) => candidate.x === neighbor.x && candidate.y === neighbor.y),
+    );
+    if (parentIndex < 0) {
+      continue;
+    }
+    const parent = layout.rooms[parentIndex]!;
+    return {
+      parent: parentIndex,
+      parentKey: doorKeyFor(parent, neighbor, cell),
+      secretKey: doorKeyFor(hidden, cell, neighbor),
+    };
+  }
+  return null;
+}
+
+/** Filtra el enrutamiento del grafo por las ranuras que la plantilla permite. */
+function allowedRouting(
+  routing: { connections: string[]; routes: Record<string, RoomConnectionRoute> },
+  instance: RoomInstance,
+  instances: readonly RoomInstance[],
+  library: RoomLibrary,
+): { connections: string[]; connectionRoutes: Record<string, RoomConnectionRoute> } {
+  const template = library.find(instance.templateId);
+  if (!template) {
+    return { connections: [], connectionRoutes: {} };
+  }
+  const allowed = templateConnectionKeys(template, instance.shape);
+  const connections = routing.connections.filter((key) => allowed.has(key));
+  const connectionRoutes: Record<string, RoomConnectionRoute> = {};
+  for (const [key, route] of Object.entries(routing.routes)) {
+    if (!allowed.has(key)) {
+      continue;
+    }
+    const target = instances[route.room];
+    if (!target) {
+      continue;
+    }
+    const targetTemplate = library.find(target.templateId);
+    if (!targetTemplate || !templateConnectionKeys(targetTemplate, target.shape).has(route.targetKey)) {
+      continue;
+    }
+    connectionRoutes[key] = route;
+  }
+  return { connections, connectionRoutes };
+}
+
 function buildInstances(
   layout: DungeonLayout,
   index: FloorIndex,
@@ -526,6 +592,7 @@ function buildInstances(
         entity.type === 'boss' ? { ...entity, variant: bossId } : entity,
       );
     }
+    const secretLink = dungeonRoom.hidden ? secretLinkFor(layout, position) : null;
     return {
       roomId: dungeonRoom.id,
       templateId: template.id,
@@ -537,6 +604,8 @@ function buildInstances(
       entities,
       connections,
       connectionRoutes: routing.routes,
+      ...(dungeonRoom.hidden ? { hidden: true } : {}),
+      ...(secretLink ? { secretLink } : {}),
     };
   });
 
@@ -544,55 +613,14 @@ function buildInstances(
   // conexión. Se filtran las claves de ambas salas para que el grafo y la vista
   // coincidan exactamente.
   return instances.map((instance) => {
-    const template = library.find(instance.templateId)!;
-    const allowed = templateConnectionKeys(template, instance.shape);
-    const connections = instance.connections.filter((key) => allowed.has(key));
-    const connectionRoutes: Record<string, RoomConnectionRoute> = {};
-    for (const [key, route] of Object.entries(instance.connectionRoutes)) {
-      if (!allowed.has(key)) {
-        continue;
-      }
-      const target = instances[route.room];
-      if (!target) {
-        continue;
-      }
-      const targetTemplate = library.find(target.templateId)!;
-      if (!templateConnectionKeys(targetTemplate, target.shape).has(route.targetKey)) {
-        continue;
-      }
-      connectionRoutes[key] = route;
-    }
+    const { connections, connectionRoutes } = allowedRouting(
+      { connections: instance.connections, routes: instance.connectionRoutes },
+      instance,
+      instances,
+      library,
+    );
     return { ...instance, connections, connectionRoutes };
   });
-}
-
-/** Una secreta solo puede estar junto a muros sin rocas en su centro. */
-function secretWallsClear(
-  tiles: TileType[][],
-  roomMask: boolean[][],
-  cell: Position,
-): boolean {
-  const neighbors: readonly Position[] = [
-    { x: 0, y: -1 },
-    { x: 0, y: 1 },
-    { x: -1, y: 0 },
-    { x: 1, y: 0 },
-  ];
-  for (const delta of neighbors) {
-    const nx = cell.x + delta.x;
-    const ny = cell.y + delta.y;
-    const cx = nx * ROOM_BLOCKS + Math.floor(ROOM_BLOCKS / 2);
-    const cy = ny * ROOM_BLOCKS + Math.floor(ROOM_BLOCKS / 2);
-    if (!inBounds(cx, cy) || !roomMask[cy]?.[cx]) {
-      continue;
-    }
-    const wallX = cx + delta.x * (Math.floor(ROOM_BLOCKS / 2) - 2);
-    const wallY = cy + delta.y * (Math.floor(ROOM_BLOCKS / 2) - 2);
-    if (tileAt(tiles, wallX, wallY) === 'rock') {
-      return false;
-    }
-  }
-  return true;
 }
 
 /** Genera un piso determinista a partir del esqueleto de salas. */
@@ -628,28 +656,16 @@ export function generateFloor(
   const rockCount = Math.max(8, Math.round(layout.rooms.length * (index === 1 ? 1.2 : 1.8)));
   const rockTargets: Position[] = [
     spawn,
-    ...layout.rooms.flatMap((room) =>
-      room.cells.map((cell) => ({
-        x: cell.x * ROOM_BLOCKS + Math.floor(ROOM_BLOCKS / 2),
-        y: cell.y * ROOM_BLOCKS + Math.floor(ROOM_BLOCKS / 2),
-      })),
-    ),
+    ...layout.rooms
+      .filter((room) => room.hidden !== true)
+      .flatMap((room) =>
+        room.cells.map((cell) => ({
+          x: cell.x * ROOM_BLOCKS + Math.floor(ROOM_BLOCKS / 2),
+          y: cell.y * ROOM_BLOCKS + Math.floor(ROOM_BLOCKS / 2),
+        })),
+      ),
   ];
   scatterRocks(tiles, roomMask, rng, rockCount, rockTargets);
-
-  // Salas secretas: huecos aislados, sin puerta, en un muro despejado.
-  const usedSecretCells = new Set<string>();
-  for (const secret of layout.specials) {
-    const candidates = [secret.cell, ...(secret.options ?? [])];
-    const chosen =
-      candidates.find(
-        (cell) =>
-          !usedSecretCells.has(`${cell.x},${cell.y}`) && secretWallsClear(tiles, roomMask, cell),
-      ) ?? secret.cell;
-    secret.cell = chosen;
-    usedSecretCells.add(`${chosen.x},${chosen.y}`);
-    carveRect(tiles, undefined, chosen.x * ROOM_BLOCKS + 4, chosen.y * ROOM_BLOCKS + 4, 6, 6, false);
-  }
 
   for (let y = spawn.y - 1; y <= spawn.y + 1; y += 1) {
     for (let x = spawn.x - 1; x <= spawn.x + 1; x += 1) {
@@ -686,4 +702,70 @@ export function generateFirstTwoFloors(
     generateFloor(1, seed, difficulty, usedBossIds),
     generateFloor(2, seed, difficulty, usedBossIds),
   ];
+}
+
+export interface SecretReveal {
+  roomIndex: number;
+  parentIndex: number;
+  secretKey: string;
+  parentKey: string;
+}
+
+/**
+ * Abre una sala oculta: registra la puerta en ambos lados del grafo y refresca
+ * las conexiones de las dos salas. El llamador debe reconstruir sus vistas.
+ */
+export function revealSecretRoom(floor: FloorModel, roomIndex: number): SecretReveal | null {
+  const room = floor.layout.rooms[roomIndex];
+  const instance = floor.instances[roomIndex];
+  if (!room || !instance || room.hidden !== true || !instance.secretLink) {
+    return null;
+  }
+  const link = instance.secretLink;
+  const parent = floor.layout.rooms[link.parent];
+  const secretCell = room.cells[0];
+  if (!parent || !secretCell) {
+    return null;
+  }
+  const parentCell = parent.cells.find(
+    (cell) =>
+      Math.abs(cell.x - secretCell.x) + Math.abs(cell.y - secretCell.y) === 1,
+  );
+  if (!parentCell) {
+    return null;
+  }
+
+  const hasDoor = (doors: readonly Door[], from: Position, to: Position): boolean =>
+    doors.some(
+      (door) =>
+        door.from.x === from.x &&
+        door.from.y === from.y &&
+        door.to.x === to.x &&
+        door.to.y === to.y,
+    );
+  if (!hasDoor(room.doors, secretCell, parentCell)) {
+    room.doors.push({ from: { ...secretCell }, to: { ...parentCell } });
+  }
+  if (!hasDoor(parent.doors, parentCell, secretCell)) {
+    parent.doors.push({ from: { ...parentCell }, to: { ...secretCell } });
+  }
+
+  room.hidden = false;
+  instance.hidden = false;
+
+  const library = getRoomLibrary();
+  for (const index of [roomIndex, link.parent]) {
+    const target = floor.instances[index]!;
+    const routing = roomConnectionRouting(floor.layout.rooms[index]!, floor.layout.rooms);
+    const resolved = allowedRouting(routing, target, floor.instances, library);
+    target.connections = resolved.connections;
+    target.connectionRoutes = resolved.connectionRoutes;
+  }
+
+  return {
+    roomIndex,
+    parentIndex: link.parent,
+    secretKey: link.secretKey,
+    parentKey: link.parentKey,
+  };
 }
