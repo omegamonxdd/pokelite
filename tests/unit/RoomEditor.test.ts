@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import normal from '@content/rooms/normal-01.json';
 import {
   applyShape,
   cellKey,
   clearSelection,
   commit,
+  createBlankRoomTemplate,
   createEditorState,
   eraseCell,
   exportTemplate,
@@ -11,6 +13,8 @@ import {
   mirrorSelection,
   paintCell,
   redo,
+  ROOM_SHAPES,
+  safeRoomFileName,
   selectRect,
   toggleDoor,
   toggleSelected,
@@ -291,5 +295,52 @@ describe('RoomEditor (Fase 3)', () => {
     editor = commit(editor, { ...editor.template, weight: 99 });
     expect(editor.future).toEqual([]);
     expect(editor.template.weight).toBe(99);
+  });
+
+  it('el espejo mantiene válidas todas las formas del editor', () => {
+    const starter = normal as unknown as RoomTemplate;
+    for (const { id } of ROOM_SHAPES) {
+      const shaped = applyShape(createEditorState(starter), id);
+      for (const axis of ['h', 'v'] as const) {
+        const mirrored = mirrorSelection(shaped, axis);
+        expect(validateCurrent(mirrored).errors, `${id}/${axis}`).toEqual([]);
+      }
+    }
+  });
+
+  it('el espejo no escribe en el recorte de la L', () => {
+    let editor = applyShape(state(), 'L');
+    const { width, height } = editor.template.size;
+    const cutoutX = width - 3;
+    const cutoutY = height - 3;
+    editor = { ...editor, layer: 'rock' as const };
+    editor = paintCell(editor, 2, cutoutY);
+    editor = paintCell(editor, 2, 2);
+
+    for (const axis of ['h', 'v'] as const) {
+      const mirrored = mirrorSelection(editor, axis);
+      expect(validateCurrent(mirrored).errors, axis).toEqual([]);
+      expect(mirrored.template.grid[cutoutY]?.[cutoutX], axis).toBe('#');
+      for (const entity of mirrored.template.entities) {
+        expect(mirrored.template.grid[entity.y]?.[entity.x], axis).toBe('.');
+      }
+    }
+  });
+
+  it('safeRoomFileName normaliza IDs con mayúsculas, acentos y espacios', () => {
+    expect(safeRoomFileName('Secreta-1')).toBe('secreta-1.json');
+    expect(safeRoomFileName('Sala de Prueba.json')).toBe('sala-de-prueba.json');
+    expect(safeRoomFileName('  áéí-óú  ')).toBe('aei-ou.json');
+    expect(safeRoomFileName('../../escape')).toBe('escape.json');
+    expect(safeRoomFileName('')).toBe('sala.json');
+  });
+
+  it('createBlankRoomTemplate parte de un grid vacío y válido', () => {
+    const blank = createBlankRoomTemplate('sala-vacia');
+    expect(blank.entities).toEqual([]);
+    expect(blank.grid).toHaveLength(9);
+    expect(blank.grid.every((row) => row.length === 15)).toBe(true);
+    const editor = createEditorState(blank);
+    expect(validateCurrent(editor).errors).toEqual([]);
   });
 });

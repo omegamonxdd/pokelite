@@ -36,15 +36,23 @@ import type {
   SpecialRoomType,
   TileType,
 } from '@back/core/dungeon/types';
+import { FLOOR_COUNT } from '@back/core/dungeon/types';
 
 export const FLOOR_WIDTH = DUNGEON_GRID_SIZE * ROOM_BLOCKS;
 export const FLOOR_HEIGHT = DUNGEON_GRID_SIZE * ROOM_BLOCKS;
 const TILE_SIZE = 16;
 
-/** Cada piso tiene una sala inicial propia, vacía y fuera de la selección aleatoria. */
+/**
+ * Sala inicial de cada piso, vacía y fuera de la selección aleatoria. Las dos
+ * plantillas existentes se alternan para no necesitar seis salas iniciales.
+ */
 const START_TEMPLATE_IDS: Record<FloorIndex, string> = {
   1: 'inicio-pradera-01',
   2: 'inicio-sotobosque-01',
+  3: 'inicio-pradera-01',
+  4: 'inicio-sotobosque-01',
+  5: 'inicio-pradera-01',
+  6: 'inicio-sotobosque-01',
 };
 
 /** Cuevas de pradera del Gran Subterráneo (Brilliant Diamond): verde, rocas sueltas y bosque interior. */
@@ -70,6 +78,50 @@ const FLOOR_THEMES: Record<FloorIndex, FloorTheme> = {
     grassDark: 0x43932b,
     rock: 0x6d675c,
     rockLight: 0x958d7d,
+  },
+  3: {
+    name: 'CUEVA PRADERA · RAÍCES',
+    wall: 0x0f1712,
+    wallEdge: 0x243526,
+    ground: 0x4c613a,
+    groundAlt: 0x405232,
+    grass: 0x74b036,
+    grassDark: 0x3f8a28,
+    rock: 0x6a6255,
+    rockLight: 0x928a78,
+  },
+  4: {
+    name: 'CUEVA PRADERA · HONGOS',
+    wall: 0x15101a,
+    wallEdge: 0x2d2336,
+    ground: 0x4a5a44,
+    groundAlt: 0x3e4c3a,
+    grass: 0x8b6fc4,
+    grassDark: 0x5f4697,
+    rock: 0x625b66,
+    rockLight: 0x8b8194,
+  },
+  5: {
+    name: 'CUEVA PRADERA · ABISMO',
+    wall: 0x0a1013,
+    wallEdge: 0x1c2b30,
+    ground: 0x445a52,
+    groundAlt: 0x394d46,
+    grass: 0x4fae9a,
+    grassDark: 0x2f7d6e,
+    rock: 0x5b6568,
+    rockLight: 0x849093,
+  },
+  6: {
+    name: 'CUEVA PRADERA · NÚCLEO',
+    wall: 0x160d0d,
+    wallEdge: 0x361e1c,
+    ground: 0x5a4a3c,
+    groundAlt: 0x4b3d31,
+    grass: 0xd0743a,
+    grassDark: 0x8f4521,
+    rock: 0x6d5a4d,
+    rockLight: 0x9a8371,
   },
 };
 
@@ -353,21 +405,34 @@ function pickRoomTemplate(
   const directions = [
     ...new Set(connections.map((key) => key.split(':')[0]!)),
   ] as readonly DungeonDirection[];
-  const baseQueries: RoomQuery[] = [
-    { floor: index, type: special, shape },
-    { floor: index, type: special },
+  const specificities: RoomQuery[] = [
     { type: special, shape },
     { type: special },
-    { floor: index, shape },
-    { floor: index },
     { shape },
     {},
   ];
+  // En cada nivel de especificidad se prueba primero la pool de la pareja y
+  // después el catálogo completo. Así las salas de una pool se prefieren, pero
+  // una pool todavía incompleta (por ejemplo, sin jefe propio) puede apoyarse
+  // en el resto del contenido en vez de romper la generación.
+  const baseQueries: RoomQuery[] = specificities.flatMap((query) => [
+    { ...query, floor: index },
+    query,
+  ]);
   // Primero exige bandas exactas; si la forma en L está orientada de otro modo
   // y no existe plantilla para esa cara cóncava, se relaja a direcciones como
   // antes de añadir la validación por banda.
-  const strictQueries = baseQueries.map((query) => ({ ...query, directions, connections }));
-  const looseQueries = baseQueries.map((query) => ({ ...query, directions }));
+  const strictQueries = baseQueries.map((query) => ({
+    ...query,
+    targetShape: shape,
+    directions,
+    connections,
+  }));
+  const looseQueries = baseQueries.map((query) => ({
+    ...query,
+    targetShape: shape,
+    directions,
+  }));
 
   for (const query of [...strictQueries, ...looseQueries]) {
     if (library.query(query).length > 0) {
@@ -692,16 +757,24 @@ export function generateFloor(
   };
 }
 
-/** Genera los dos primeros pisos con la misma seed base y dificultad. */
+/** Genera los seis pisos de una run con la misma seed base y dificultad. */
+export function generateRunFloors(
+  seed: number,
+  difficulty: DungeonDifficulty = 'normal',
+  usedBossIds: string[] = [],
+): FloorModel[] {
+  return Array.from({ length: FLOOR_COUNT }, (_value, offset) =>
+    generateFloor((offset + 1) as FloorIndex, seed, difficulty, usedBossIds),
+  );
+}
+
+/** Los dos primeros pisos; se conserva para pruebas y herramientas puntuales. */
 export function generateFirstTwoFloors(
   seed: number,
   difficulty: DungeonDifficulty = 'normal',
   usedBossIds: string[] = [],
 ): FloorModel[] {
-  return [
-    generateFloor(1, seed, difficulty, usedBossIds),
-    generateFloor(2, seed, difficulty, usedBossIds),
-  ];
+  return generateRunFloors(seed, difficulty, usedBossIds).slice(0, 2);
 }
 
 export interface SecretReveal {

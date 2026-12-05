@@ -2,6 +2,7 @@ import '@front/styles/font.css';
 import '@tools/editor/editor.css';
 import normalTemplateJson from '@content/rooms/normal-01.json';
 import { effectiveAllowed, refreshDoorBlocks } from '@back/core/rooms/doorSlots';
+import type { FloorIndex } from '@back/core/dungeon/types';
 import { doorCellForSize } from '@back/core/rooms/RoomView';
 import type {
   DoorDirection,
@@ -14,11 +15,13 @@ import { isLCutoutCell, roomShapeSpec } from '@back/core/rooms/roomShapes';
 import {
   applyShape,
   EDITOR_LAYERS,
+  FLOOR_COUNT,
   ROOM_BIOMES,
   ROOM_SHAPES,
   ROOM_TYPES,
   cellKey,
   clearSelection,
+  createBlankRoomTemplate,
   createEditorState,
   eraseCell,
   exportTemplate,
@@ -26,6 +29,7 @@ import {
   mirrorSelection,
   paintCell,
   redo,
+  safeRoomFileName,
   selectRect,
   toggleDoor,
   toggleSelected,
@@ -38,6 +42,11 @@ import { savePlaytestTemplate } from '@front/playtest/playtestRoom';
 
 const CELL_SIZE = 20;
 const starter = normalTemplateJson as unknown as RoomTemplate;
+
+/** Abre el editor con una identidad nueva para no pisar `normal-01.json` al guardar. */
+function freshRoomId(): string {
+  return `sala-${Date.now().toString(36)}`;
+}
 
 const app = document.querySelector<HTMLDivElement>('#editor-app');
 if (!app) {
@@ -58,7 +67,7 @@ app.innerHTML = `
       <div class="hint" id="shape-hint"></div>
       <div class="field"><label for="meta-biome">Bioma</label><select id="meta-biome"></select></div>
       <div class="row">
-        <div class="field"><label for="meta-floor">Piso</label><input id="meta-floor" type="number" min="1" max="2" /></div>
+        <div class="field"><label for="meta-floor">Piso</label><input id="meta-floor" type="number" min="1" max="${FLOOR_COUNT}" /></div>
         <div class="field"><label for="meta-weight">Peso</label><input id="meta-weight" type="number" min="1" /></div>
       </div>
       <label class="checkbox-field"><input id="meta-lock" type="checkbox" /> Cerrar puertas al entrar</label>
@@ -141,8 +150,10 @@ if (!contextOrNull) {
 }
 const context: CanvasRenderingContext2D = contextOrNull;
 
-let state: EditorState = createEditorState(starter);
-let sourceFileName = 'normal-01.json';
+const initialTemplate: RoomTemplate = { ...structuredClone(starter), id: freshRoomId() };
+let state: EditorState = createEditorState(initialTemplate);
+let sourceFileName = safeRoomFileName(initialTemplate.id);
+let autoFileName = true;
 let painting = false;
 let dragStart: { x: number; y: number } | null = null;
 let lastPainted = '';
@@ -527,15 +538,12 @@ element<HTMLButtonElement>('#btn-playtest').addEventListener('click', () => {
   );
 });
 element<HTMLButtonElement>('#btn-new').addEventListener('click', () => {
-  const blank: RoomTemplate = {
-    ...structuredClone(starter),
-    id: `sala-${Date.now()}`,
-    shape: '1x1',
-    entities: [],
-  };
-  sourceFileName = `${blank.id}.json`;
+  const id = freshRoomId();
+  const blank = createBlankRoomTemplate(id);
+  sourceFileName = safeRoomFileName(id);
+  autoFileName = true;
   apply(createEditorState(blank), true);
-  setStatus('Nueva sala creada');
+  setStatus('Nueva sala creada con grid vacío');
 });
 
 type MetaKey = 'id' | 'type' | 'biome' | 'floor' | 'weight' | 'lockDoors' | 'activeCharges';
@@ -543,7 +551,7 @@ const metaInputs: { selector: string; key: MetaKey; parse: (raw: string) => stri
   { selector: '#meta-id', key: 'id', parse: (raw) => raw },
   { selector: '#meta-type', key: 'type', parse: (raw) => raw as RoomType },
   { selector: '#meta-biome', key: 'biome', parse: (raw) => raw as RoomBiome },
-  { selector: '#meta-floor', key: 'floor', parse: (raw) => Number(raw) as 1 | 2 },
+  { selector: '#meta-floor', key: 'floor', parse: (raw) => Number(raw) as FloorIndex },
   { selector: '#meta-weight', key: 'weight', parse: Number },
   { selector: '#meta-lock', key: 'lockDoors', parse: (raw) => raw === 'true' },
   { selector: '#meta-charges', key: 'activeCharges', parse: Number },
@@ -559,6 +567,10 @@ for (const input of metaInputs) {
         : field.value;
     const value = input.parse(raw);
     const template = { ...state.template, [input.key]: value } as RoomTemplate;
+    if (input.key === 'id' && autoFileName) {
+      sourceFileName = safeRoomFileName(String(value));
+      element<HTMLInputElement>('#filename').value = sourceFileName;
+    }
     apply({ ...state, template });
   });
 }
@@ -566,7 +578,12 @@ for (const input of metaInputs) {
 element<HTMLButtonElement>('#btn-apply-json').addEventListener('click', () => {
   try {
     const text = element<HTMLTextAreaElement>('#json-output').value;
-    apply(createEditorState(importTemplate(text)), true);
+    const imported = importTemplate(text);
+    if (imported.id !== state.template.id) {
+      sourceFileName = safeRoomFileName(imported.id);
+      autoFileName = true;
+    }
+    apply(createEditorState(imported), true);
     setStatus('JSON aplicado y validado');
   } catch (error) {
     setStatus(error instanceof Error ? error.message : String(error));
@@ -584,7 +601,8 @@ element<HTMLInputElement>('#file-import').addEventListener('change', async (even
   }
   try {
     apply(createEditorState(importTemplate(await file.text())), true);
-    sourceFileName = file.name;
+    sourceFileName = safeRoomFileName(file.name);
+    autoFileName = false;
     element<HTMLInputElement>('#filename').value = sourceFileName;
     setStatus(`Importada ${file.name}`);
   } catch (error) {
@@ -595,8 +613,12 @@ element<HTMLInputElement>('#file-import').addEventListener('change', async (even
 
 function fileName(): string {
   const raw = element<HTMLInputElement>('#filename').value.trim();
-  return raw.endsWith('.json') ? raw : `${raw || state.template.id}.json`;
+  return safeRoomFileName(raw || state.template.id);
 }
+
+element<HTMLInputElement>('#filename').addEventListener('input', () => {
+  autoFileName = false;
+});
 
 element<HTMLButtonElement>('#btn-download').addEventListener('click', () => {
   const blob = new Blob([exportTemplate(state.template)], { type: 'application/json' });
@@ -623,7 +645,14 @@ element<HTMLButtonElement>('#btn-save').addEventListener('click', async () => {
     if (!response.ok) {
       throw new Error(await response.text());
     }
-    setStatus(`Guardada en content/rooms/${fileName()}`);
+    const saved = (await response.json().catch(() => null)) as { path?: string } | null;
+    const savedName = saved?.path?.split('/').pop();
+    if (savedName) {
+      sourceFileName = savedName;
+      autoFileName = false;
+      element<HTMLInputElement>('#filename').value = savedName;
+    }
+    setStatus(`Guardada en content/rooms/${savedName ?? fileName()}`);
   } catch (error) {
     setStatus(`No se pudo guardar: ${error instanceof Error ? error.message : String(error)}`);
   }
@@ -659,7 +688,7 @@ window.addEventListener('keydown', (event) => {
 });
 
 renderTools();
-apply(createEditorState(starter), true);
+apply(state, true);
 
 // El canvas 2D no se repinta solo cuando termina de cargar la web font.
 void document.fonts.load('13px Upheaval').then(() => drawCanvas());

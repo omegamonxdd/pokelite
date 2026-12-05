@@ -26,7 +26,7 @@ Una sala nace como plantilla JSON, se valida al construir la librería, se insta
 | `hidden` | `DungeonRoom` opcional: la sala existe en `layout.rooms` desde la generación, pero nace sin puertas y con `hidden: true`. Una bomba en el muro compartido llama a `revealSecretRoom` y añade la puerta a ambos lados. |
 | `secretLink` | En `RoomInstance`: índice de la sala padre y claves de la puerta vista desde cada lado. Se calcula al construir las instancias, antes de que la bomba revele la sala. |
 | id de sala | `template.id`, único en la librería. Al instanciar, cada entidad pasa a `roomId:entityId` (`src/back/core/rooms/RoomInstance.ts`). |
-| bioma / piso | `FloorIndex` 1 o 2; `BIOME_FLOOR` ata cada bioma a su piso (`src/back/core/rooms/types.ts`). El tema visual vive en `FLOOR_THEMES` (`src/back/core/dungeon/FloorGenerator.ts`). |
+| bioma / piso | `FloorIndex` de 1 a 6; `ROOM_BIOMES` lista los biomas válidos y ya no ata cada bioma a un piso concreto (`src/back/core/rooms/types.ts`). El tema visual vive en `FLOOR_THEMES` (`src/back/core/dungeon/FloorGenerator.ts`). |
 
 | Forma | Tamaño |
 | --- | --- |
@@ -43,7 +43,7 @@ La forma `L` recorta su cuadrante inferior derecho; es el único muro interior p
 
 ## Invariantes de validación
 
-- El id no puede estar vacío, `weight` debe ser positivo y el bioma debe corresponder al `floor`.
+- El id no puede estar vacío, `weight` debe ser positivo, el `floor` debe estar entre 1 y 6 y el bioma debe existir en `ROOM_BIOMES`.
 - `size` debe ser entero (mínimo 3) y compatible con la `shape`; el grid debe tener exactamente `height` filas de `width` caracteres y usar solo `#` o `.`.
 - No se admiten muros internos salvo el recorte de la `L`; la comprobación se repite sobre la vista expandida.
 - Cada puerta necesita un índice válido y único, y debe estar sobre un muro. Debe existir al menos una puerta permitida.
@@ -60,6 +60,12 @@ La forma `L` recorta su cuadrante inferior derecho; es el único muro interior p
 4. Validar con `importTemplate` (`src/back/core/rooms/importTemplate.ts`) o abrir el editor. El glob incluye el archivo automáticamente; no hay que registrarlo.
 
 `RoomLibrary.query` excluye las plantillas `start` de la selección aleatoria salvo que se pida explícitamente ese tipo, así que la sala inicial no sale por sorteo.
+
+## Pools por pareja de pisos
+
+La run completa tiene seis pisos. Las plantillas se agrupan por parejas mediante `roomPoolForFloor` (`src/back/core/dungeon/types.ts`): los pisos 1-2 comparten la pool 1, los 3-4 la pool 2 y los 5-6 la pool 3. Una sala marcada con `floor: 2` también puede aparecer en el piso 1, y lo mismo ocurre en las otras parejas.
+
+`RoomLibrary.query` compara la pool del filtro con la de la plantilla, y `pickRoomTemplate` relaja tipo y forma dentro de esa misma pool. En cada nivel de búsqueda se prueba primero la pool de la pareja y después el catálogo completo, de modo que una pool incompleta (por ejemplo, sin jefe propio) sigue generando pisos jugables. El editor acepta `floor` de 1 a 6 y guarda la sala en la pool correspondiente.
 
 ## Salas secretas
 
@@ -78,7 +84,8 @@ El editor es una página de Vite independiente del juego. Se abre en `/editor.ht
 
 - `tools/editor/editorState.ts` concentra el estado, undo/redo, importación y `exportTemplate`.
 - `tools/editor/main.ts` dibuja la interfaz, pinta grid, puertas y entidades, y conecta guardado y playtest.
-- `Guardar en content/rooms` envía `POST /__room-editor/save`; el endpoint está en `vite.config.ts`, escribe en `content/rooms/<archivo>.json` y rechaza ids repetidos. Solo existe en desarrollo y no se publica en `dist/`.
+- El editor arranca con una identidad nueva (`sala-…`) para no sobrescribir `normal-01.json`; para editar una sala existente se usa `Importar JSON`. `Nueva sala` parte de un grid vacío con puertas canónicas.
+- `Guardar en content/rooms` envía `POST /__room-editor/save`; el endpoint está en `vite.config.ts`, escribe en `content/rooms/<archivo>.json` y rechaza ids repetidos. El nombre se normaliza a minúsculas y guiones. Solo existe en desarrollo y no se publica en `dist/`.
 - También se puede importar o exportar JSON y descargar el archivo localmente.
 - La validación es en vivo: con errores, guardar y playtest quedan deshabilitados.
 - `Playtest` guarda la plantilla en `localStorage` (`pokeisaac.playtest.template`) y abre `PlaytestScene` con `?playtest=1`. `BootScene` detecta el parámetro y salta los menús.
@@ -86,3 +93,5 @@ El editor es una página de Vite independiente del juego. Se abre en `/editor.ht
 ## Nota conocida
 
 `pickRoomTemplate` en `src/back/core/dungeon/FloorGenerator.ts` relaja los filtros de tipo, forma y puertas por orden hasta llegar a `{}`. Si no existe una plantilla del tipo o la forma solicitada, una sala especial puede recaer en una normal. Es un fallback deliberado, no un fallo de validación.
+
+Las plantillas se guardan como bloques 15x9 y se expanden a la forma real de la sala, así que las conexiones se calculan con `RoomQuery.targetShape` (la forma del piso), no con `template.shape`. Sin eso, un jefe 1x1 expandido a L no encontraba su puerta de banda 1 y caía a una plantilla normal sin entidad `boss`.

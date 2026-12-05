@@ -149,13 +149,38 @@ function candidateCells(
         add(anchor, add(forward, perpendicular)),
       ];
     case 'L':
-      // Tres casillas de un bloque 2x2; la cuarta queda libre para una sala
-      // normal o para la sala secreta.
-      return [anchor, add(anchor, forward), add(anchor, perpendicular)];
+      // La L se genera aparte con `lCandidateCellSets`, que mantiene el recorte
+      // inferior derecho desde cualquier celda de contacto.
+      return [];
     case '1x1':
     default:
       return [anchor];
   }
+}
+
+/**
+ * Bloques 2x2 en L cuyo cuadrante recortado es siempre el inferior derecho,
+ * que es lo que dibuja la vista. Dado un ancla (celda de contacto con el
+ * padre), hay hasta tres bloques posibles: el ancla puede ser la esquina
+ * superior izquierda, la superior derecha o la inferior izquierda.
+ */
+function lCandidateCellSets(anchor: Position): Position[][] {
+  return [
+    // Ancla = superior izquierda.
+    [anchor, { x: anchor.x + 1, y: anchor.y }, { x: anchor.x, y: anchor.y + 1 }],
+    // Ancla = superior derecha.
+    [
+      { x: anchor.x - 1, y: anchor.y },
+      anchor,
+      { x: anchor.x - 1, y: anchor.y + 1 },
+    ],
+    // Ancla = inferior izquierda.
+    [
+      { x: anchor.x, y: anchor.y - 1 },
+      { x: anchor.x + 1, y: anchor.y - 1 },
+      anchor,
+    ],
+  ];
 }
 
 interface Placement {
@@ -250,6 +275,16 @@ function buildSkeleton(
           const shapes: readonly DungeonRoomShape[] = bigStep ? ['1x1', ...bigShapes] : ['1x1'];
 
           for (const shape of shapes) {
+            if (shape === 'L') {
+              for (const cells of lCandidateCellSets(anchor)) {
+                const contact = findContact(cells, occupied);
+                if (contact?.roomId !== parent.id) {
+                  continue;
+                }
+                placements.push({ parentId: parent.id, cells, shape, contact });
+              }
+              continue;
+            }
             const directions = shape === '1x1' ? [null] : perpendicularOptions;
             for (const perpendicularDirection of directions) {
               const perpendicular = perpendicularDirection
@@ -271,10 +306,21 @@ function buildSkeleton(
       break;
     }
 
+    // El mismo bloque en L puede aparecer desde varias anclas; una sola
+    // colocación por bloque evita duplicar su peso en el sorteo.
+    const uniquePlacements = new Map<string, Placement>();
+    for (const placement of placements) {
+      const key = `${placement.shape}:${placement.cells.map(cellKey).sort().join('|')}`;
+      if (!uniquePlacements.has(key)) {
+        uniquePlacements.set(key, placement);
+      }
+    }
+    const candidates = [...uniquePlacements.values()];
+
     // Cada colocación se descarta con un 50% de probabilidad; si todas se
     // descartan, se conservan para no detener la expansión.
-    const survivors = placements.filter(() => !rng.chance(EXPANSION_CHANCE));
-    const pool = survivors.length > 0 ? survivors : placements;
+    const survivors = candidates.filter(() => !rng.chance(EXPANSION_CHANCE));
+    const pool = survivors.length > 0 ? survivors : candidates;
     const chosen = rng.pick(pool);
 
     const id = rooms.length;

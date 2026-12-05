@@ -38,6 +38,7 @@ function entityGlyph(entity: RoomEntity): { text: string; color: string } {
     boss: 'B',
     trap: 'T',
     reward: 'R',
+    bombReward: 'C',
     activeItem: 'A',
     playerSpawn: 'P',
     decoration: '·',
@@ -49,6 +50,7 @@ function entityGlyph(entity: RoomEntity): { text: string; color: string } {
     boss: '#ff4f68',
     trap: '#ffb347',
     reward: '#ffe066',
+    bombReward: '#ff9f43',
     activeItem: '#8be9fd',
     playerSpawn: '#7fe0a3',
   };

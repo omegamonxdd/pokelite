@@ -14,7 +14,26 @@ export interface Room {
   height: number;
 }
 
-export type FloorIndex = 1 | 2;
+/** Pisos jugables de una run completa. */
+export const FLOOR_COUNT = 6;
+/** Cada pool de salas cubre una pareja de pisos consecutivos. */
+export const ROOM_POOL_COUNT = 3;
+export type FloorIndex = 1 | 2 | 3 | 4 | 5 | 6;
+export type RoomPoolIndex = 1 | 2 | 3;
+
+/**
+ * Pool de salas de un piso: los pisos 1-2 comparten la pool 1, los 3-4 la 2 y
+ * los 5-6 la 3. Las plantillas se agrupan por su campo `floor` con la misma
+ * regla, así que una sala marcada como piso 2 también aparece en el piso 1.
+ */
+export function roomPoolForFloor(floor: number): RoomPoolIndex {
+  if (!Number.isFinite(floor)) {
+    return 1;
+  }
+  const pool = Math.ceil(floor / 2);
+  return Math.min(ROOM_POOL_COUNT, Math.max(1, pool)) as RoomPoolIndex;
+}
+
 export type DungeonDifficulty = 'normal' | 'hard';
 export type DungeonDirection = 'up' | 'down' | 'left' | 'right';
 /**

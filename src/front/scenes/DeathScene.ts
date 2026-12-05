@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import type { DungeonDifficulty } from '@back/core/dungeon/types';
+import { FLOOR_COUNT } from '@back/core/dungeon/types';
 import type { HealthState } from '@back/core/health/PlayerHealth';
 import type { PlayerStats } from '@back/core/stats/PlayerStats';
 import { formatRunTime } from '@back/core/ui/runDisplay';
@@ -67,7 +68,7 @@ export class DeathScene extends Phaser.Scene {
 
     const lines = [
       `SEED ${this.runInfo.seed}  TIEMPO ${formatRunTime(this.runInfo.elapsedMs ?? 0)}`,
-      `PISO ${this.runInfo.floor}/2  SALA ${this.runInfo.room}/${this.runInfo.roomCount}`,
+      `PISO ${this.runInfo.floor}/${FLOOR_COUNT}  SALA ${this.runInfo.room}/${this.runInfo.roomCount}`,
       `PERSONAJE ${this.runInfo.character}`,
       `ROJA ${this.runInfo.health.red}/${this.runInfo.health.maxRed}  ALMA ${this.runInfo.health.soul}  NEGRA ${this.runInfo.health.black}`,
       `B ${this.runInfo.bombs}  C ${this.runInfo.coins}  L ${this.runInfo.keys}  Q ${this.runInfo.cards}`,

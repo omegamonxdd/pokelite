@@ -209,7 +209,7 @@ const FALLBACK_STATS: EnemyStats = {
   color: '#ffffff',
 };
 
-/** Identifica cada sala dentro de la run sin mezclar los dos pisos. */
+/** Identifica cada sala dentro de la run sin mezclar salas de pisos distintos. */
 export function roomKey(floor: number, roomId: number): string {
   return `${floor}:${roomId}`;
 }

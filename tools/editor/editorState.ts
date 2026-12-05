@@ -2,6 +2,7 @@ import {
   ROOM_SHAPE_SPECS,
   buildShapeGrid,
   expectedRoomShapeSize,
+  isLCutoutCell,
 } from '@back/core/rooms/roomShapes';
 import {
   canonicalDoorSlots,
@@ -10,17 +11,20 @@ import {
   seedCanonicalDoors,
   slotIdentity,
 } from '@back/core/rooms/doorSlots';
+import { FLOOR_COUNT } from '@back/core/dungeon/types';
 import { validateRoomTemplate } from '@back/core/rooms/validateRoomTemplate';
-import type {
-  DoorDirection,
-  RoomValidationResult,
-  RandomRoomEntity,
-  RoomEntity,
-  RoomShape,
-  RoomTemplate,
-  RoomType,
-  RoomBiome,
+import {
+  ROOM_BIOMES,
+  type DoorDirection,
+  type RoomValidationResult,
+  type RandomRoomEntity,
+  type RoomEntity,
+  type RoomShape,
+  type RoomTemplate,
+  type RoomType,
 } from '@back/core/rooms/types';
+
+export { FLOOR_COUNT, ROOM_BIOMES };
 
 export type EditorLayer =
   | 'floor'
@@ -71,11 +75,6 @@ export const ROOM_SHAPES: readonly { id: RoomShape; label: string }[] = ROOM_SHA
   ({ id, label }) => ({ id, label }),
 );
 
-export const ROOM_BIOMES: readonly RoomBiome[] = [
-  'cueva-pradera-entrada',
-  'cueva-pradera-sotobosque',
-];
-
 const HISTORY_LIMIT = 60;
 
 export interface EditorState {
@@ -109,6 +108,42 @@ export function createEditorState(template: RoomTemplate): EditorState {
     history: [],
     future: [],
   };
+}
+
+/** Sala vacía válida: borde de muro, interior de suelo y puertas canónicas. */
+export function createBlankRoomTemplate(id: string): RoomTemplate {
+  const shape: RoomShape = '1x1';
+  const size = expectedRoomShapeSize(shape);
+  return seedCanonicalDoors({
+    id,
+    type: 'normal',
+    biome: 'cueva-pradera-entrada',
+    floor: 1,
+    weight: 10,
+    shape,
+    size,
+    grid: buildShapeGrid(shape, size),
+    doors: { up: [], down: [], left: [], right: [] },
+    entities: [],
+  });
+}
+
+/**
+ * Normaliza el nombre de archivo de una sala: minúsculas, sin acentos, solo
+ * letras/números separados por guiones y con extensión `.json`. Evita que un
+ * ID con mayúsculas o espacios rompa el guardado o intente salir de la carpeta.
+ */
+export function safeRoomFileName(raw: string): string {
+  const base = raw
+    .trim()
+    .replace(/\.json$/i, '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/-{2,}/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return `${base || 'sala'}.json`;
 }
 
 /** Guarda el estado actual en el historial antes de aplicar un cambio. */
@@ -326,6 +361,14 @@ export function mirrorSelection(state: EditorState, axis: MirrorAxis): EditorSta
       continue;
     }
     const mirrored = mirrorCell(cell, axis, template);
+    // La L no es simétrica: el recorte inferior derecho no tiene celda espejo.
+    // Sin este filtro el reflejo convertía el hueco en suelo y el suelo en muro.
+    if (
+      isLCutoutCell(template.shape, cell.x, cell.y, template.size) ||
+      isLCutoutCell(template.shape, mirrored.x, mirrored.y, template.size)
+    ) {
+      continue;
+    }
     const sourceKey = cellKey(cell.x, cell.y);
     const targetKey = cellKey(mirrored.x, mirrored.y);
 

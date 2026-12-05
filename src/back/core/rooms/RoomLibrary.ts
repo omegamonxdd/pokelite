@@ -1,4 +1,4 @@
-import type { FloorIndex } from '@back/core/dungeon/types';
+import { roomPoolForFloor, type FloorIndex } from '@back/core/dungeon/types';
 import { SeededRng } from '@back/core/rng/SeededRng';
 import { effectiveAllowed, refreshDoorBlocks } from '@back/core/rooms/doorSlots';
 import { templateConnectionKeys } from '@back/core/rooms/RoomView';
@@ -22,6 +22,12 @@ export interface RoomQuery {
   directions?: readonly DoorDirection[];
   /** Exige las claves exactas (dirección + banda + cara) del grafo. */
   connections?: readonly string[];
+  /**
+   * Forma real de la sala del piso. Las plantillas base 15x9 se expanden a la
+   * forma destino, así que las claves de conexión deben calcularse con esta
+   * forma y no con la de la plantilla.
+   */
+  targetShape?: RoomShape;
 }
 
 function hasAllowedDoor(template: RoomTemplate, direction: DoorDirection): boolean {
@@ -70,7 +76,12 @@ export class RoomLibrary {
       if (filters.biome !== undefined && template.biome !== filters.biome) {
         return false;
       }
-      if (filters.floor !== undefined && template.floor !== filters.floor) {
+      // `floor` selecciona la pool de la pareja (1-2, 3-4, 5-6): una sala
+      // marcada con el piso 2 también puede salir en el piso 1.
+      if (
+        filters.floor !== undefined &&
+        roomPoolForFloor(template.floor) !== roomPoolForFloor(filters.floor)
+      ) {
         return false;
       }
       if (filters.shape !== undefined && template.shape !== filters.shape) {
@@ -86,7 +97,10 @@ export class RoomLibrary {
         return false;
       }
       if (filters.connections !== undefined && filters.connections.length > 0) {
-        const available = templateConnectionKeys(template, filters.shape ?? template.shape);
+        const available = templateConnectionKeys(
+          template,
+          filters.targetShape ?? filters.shape ?? template.shape,
+        );
         if (!filters.connections.every((key) => available.has(key))) {
           return false;
         }

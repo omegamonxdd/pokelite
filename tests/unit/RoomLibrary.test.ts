@@ -4,12 +4,12 @@ import { RoomLibrary } from '@back/core/rooms/RoomLibrary';
 import { SeededRng } from '@back/core/rng/SeededRng';
 import type { RoomTemplate } from '@back/core/rooms/types';
 
-function makeTemplate(id: string, weight: number): RoomTemplate {
+function makeTemplate(id: string, weight: number, floor: RoomTemplate['floor'] = 1): RoomTemplate {
   return {
     id,
     type: 'normal',
     biome: 'cueva-pradera-entrada',
-    floor: 1,
+    floor,
     weight,
     shape: '1x1',
     size: { width: 15, height: 9 },
@@ -46,10 +46,11 @@ function makeTemplate(id: string, weight: number): RoomTemplate {
 describe('RoomLibrary', () => {
   it('carga y valida las plantillas incluidas en el repositorio', () => {
     const library = loadBundledRoomLibrary();
-    expect(library.size).toBe(15);
+    expect(library.size).toBe(16);
     expect(library.all().map((template) => template.type).sort()).toEqual([
       'boss',
       'boss',
+      'normal',
       'normal',
       'normal',
       'normal',
@@ -72,12 +73,18 @@ describe('RoomLibrary', () => {
     const library = loadBundledRoomLibrary();
     expect(library.query({ floor: 1 }).map((t) => t.type).sort()).toEqual([
       'boss',
+      'boss',
       'normal',
       'normal',
       'normal',
+      'normal',
+      'normal',
+      'normal',
+      'secret',
       'secret',
       'secret',
       'trap',
+      'treasure',
       'treasure',
     ]);
     expect(library.query({ type: 'trap' })).toHaveLength(1);
@@ -106,9 +113,47 @@ describe('RoomLibrary', () => {
     expect(library.query({ shape: '2x2', connections: ['up:1:0'] }).map((t) => t.id)).toEqual([
       'large-2x2-01',
     ]);
-    // La cara cóncava se comprueba al expandir con forma L (ver RoomView.test);
-    // el JSON declara 2x2, así que esta consulta no puede filtrar por forma L.
+    // La cara cóncava se comprueba al expandir con forma L; `targetShape` usa la
+    // forma real de la sala aunque la plantilla esté guardada como bloque 15x9.
     expect(library.query({ connections: ['down:1:1'] })).toHaveLength(0);
+    expect(
+      library.query({ connections: ['down:1:1'], targetShape: 'L' }).map((t) => t.id),
+    ).toContain('large-2x2-01');
+  });
+
+  it('calcula las conexiones con la forma destino de la sala', () => {
+    const library = loadBundledRoomLibrary();
+    // Una plantilla de jefe 1x1 se expande a L: su puerta de banda 1 debe
+    // encontrar plantilla en vez de caer al fallback normal sin jefe.
+    const bosses = library.query({
+      type: 'boss',
+      targetShape: 'L',
+      connections: ['up:1:0'],
+    });
+    expect(bosses.length).toBeGreaterThan(0);
+    expect(bosses.every((template) => template.type === 'boss')).toBe(true);
+  });
+
+  it('agrupa las plantillas por pareja de pisos', () => {
+    const library = new RoomLibrary([
+      makeTemplate('p1', 1, 1),
+      makeTemplate('p2', 1, 2),
+      makeTemplate('p3', 1, 3),
+      makeTemplate('p4', 1, 4),
+      makeTemplate('p5', 1, 5),
+      makeTemplate('p6', 1, 6),
+    ]);
+    const ids = (floor: number): string[] =>
+      library
+        .query({ floor: floor as RoomTemplate['floor'] })
+        .map((template) => template.id)
+        .sort();
+    expect(ids(1)).toEqual(['p1', 'p2']);
+    expect(ids(2)).toEqual(['p1', 'p2']);
+    expect(ids(3)).toEqual(['p3', 'p4']);
+    expect(ids(4)).toEqual(['p3', 'p4']);
+    expect(ids(5)).toEqual(['p5', 'p6']);
+    expect(ids(6)).toEqual(['p5', 'p6']);
   });
 
   it('la selección ponderada es determinista con la misma seed', () => {

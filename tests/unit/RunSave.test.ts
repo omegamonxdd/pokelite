@@ -190,6 +190,18 @@ describe('serializeRunState / deserializeRunState', () => {
     expect(restored!.run.stats.luck).toBe(8);
   });
 
+  it('acepta el sexto piso como final de la run', () => {
+    const { run } = fixture();
+    const saved = serializeRunState(run, {
+      seed: 1,
+      character: 'test',
+      floor: 6,
+      currentRoom: 0,
+      visitedRooms: new Set([0]),
+    });
+    expect(deserializeRunState(saved)!.floor).toBe(6);
+  });
+
   it('rechaza guardados corruptos o de otra versión', () => {
     expect(isSerializedRunState({})).toBe(false);
     expect(deserializeRunState(null)).toBeNull();
@@ -213,7 +225,7 @@ describe('serializeRunState / deserializeRunState', () => {
       cards: 1e9,
       activeCharges: 42,
     });
-    expect(restored!.floor).toBe(2);
+    expect(restored!.floor).toBe(6);
     expect(restored!.run.health.red).toBe(0);
     expect(restored!.run.health.soul).toBeGreaterThanOrEqual(0);
     expect(restored!.run.bombs).toBe(0);

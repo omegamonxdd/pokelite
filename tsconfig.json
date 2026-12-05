@@ -14,13 +14,12 @@
     "isolatedModules": true,
     "noEmit": true,
     "types": ["vite/client", "node"],
-    "baseUrl": ".",
     "paths": {
-      "@back/*": ["src/back/*"],
-      "@front/*": ["src/front/*"],
-      "@tools/*": ["tools/*"],
-      "@content/*": ["content/*"]
-    }
+  "@back/*": ["./src/back/*"],
+  "@front/*": ["./src/front/*"],
+  "@tools/*": ["./tools/*"],
+  "@content/*": ["./content/*"]
+}
   },
   "include": ["src", "tools", "tests", "vite.config.ts"]
 }

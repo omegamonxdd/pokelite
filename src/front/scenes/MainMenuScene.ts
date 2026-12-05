@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import type { DungeonDifficulty } from '@back/core/dungeon/types';
+import { FLOOR_COUNT } from '@back/core/dungeon/types';
 import { SCENE_KEYS } from '@front/config/keys';
 import { SaveSlotService } from '@back/services/SaveSlotService';
 import { WinStreakService } from '@back/services/WinStreakService';
@@ -80,7 +81,7 @@ export class MainMenuScene extends Phaser.Scene {
       'ULTIMA RUN',
       `RACHA ${new WinStreakService().get()}`,
       `TIEMPO ${formatRunTime(elapsedMs)}`,
-      `PISO ${floor}/2`,
+      `PISO ${floor}/${FLOOR_COUNT}`,
     ];
     lines.forEach((line, index) => {
       drawPixelText(runCard, line, 24, 20 + index * 16, {

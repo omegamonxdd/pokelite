@@ -34,10 +34,11 @@ export type RoomShape =
 
 export type RoomBiome = 'cueva-pradera-entrada' | 'cueva-pradera-sotobosque';
 
-export const BIOME_FLOOR: Record<RoomBiome, FloorIndex> = {
-  'cueva-pradera-entrada': 1,
-  'cueva-pradera-sotobosque': 2,
-};
+/** Biomas conocidos; el piso de la plantilla ya no está atado a uno concreto. */
+export const ROOM_BIOMES: readonly RoomBiome[] = [
+  'cueva-pradera-entrada',
+  'cueva-pradera-sotobosque',
+];
 
 export type DoorDirection = 'up' | 'down' | 'left' | 'right';
 

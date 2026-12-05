@@ -154,10 +154,28 @@ describe('RoomTemplate', () => {
     expect(validateRoomTemplate(zeroWeight).errors.some((e) => e.code === 'invalid-entity')).toBe(true);
   });
 
-  it('exige coherencia entre bioma y piso', () => {
-    const mismatched = clone(normalTemplate);
-    mismatched.floor = 2;
-    expect(validateRoomTemplate(mismatched).errors.some((e) => e.code === 'invalid-biome-floor')).toBe(true);
+  it('exige un piso dentro de los seis de la run y un bioma conocido', () => {
+    const outOfRange = clone(normalTemplate);
+    (outOfRange as { floor: number }).floor = 7;
+    expect(validateRoomTemplate(outOfRange).errors.some((e) => e.code === 'invalid-biome-floor')).toBe(
+      true,
+    );
+
+    const unknownBiome = clone(normalTemplate);
+    (unknownBiome as { biome: string }).biome = 'cueva-inexistente';
+    expect(
+      validateRoomTemplate(unknownBiome).errors.some((e) => e.code === 'invalid-biome-floor'),
+    ).toBe(true);
+
+    // Cualquier piso 1-6 es válido con los biomas existentes.
+    for (let floor = 1; floor <= 6; floor += 1) {
+      const valid = clone(normalTemplate);
+      (valid as { floor: number }).floor = floor;
+      expect(
+        validateRoomTemplate(valid).errors.some((e) => e.code === 'invalid-biome-floor'),
+        String(floor),
+      ).toBe(false);
+    }
   });
 
   it('rechaza un grid con filas que no coinciden con el tamaño', () => {

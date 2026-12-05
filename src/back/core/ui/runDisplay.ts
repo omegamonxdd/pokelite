@@ -1,11 +1,31 @@
-/**
- * Utilidades puras de presentación de la run: reloj, puntuación y rotulos de piso.
+/** Utilidades puras de presentación de la run: reloj, puntuación y rotulos de piso.
  * No importa Phaser ni DOM para poder testearlas y compartirlas entre HUD,
  * mapa, pausa y pantallas de fin de partida.
  */
 
+import { FLOOR_COUNT } from '@back/core/dungeon/types';
+
 const MAX_TIME_HOURS = 99;
 const MAX_SCORE_DIGITS = 6;
+
+/** Nombres cortos en el orden de los seis pisos de la run. */
+const FLOOR_TITLES: readonly string[] = [
+  'ENTRADA I',
+  'SOTOBOSQUE II',
+  'RAÍCES III',
+  'HONGOS IV',
+  'ABISMO V',
+  'NÚCLEO VI',
+];
+
+const FLOOR_FLAVORS: readonly string[] = [
+  'BUENA SUERTE, ENTRENADOR',
+  'NUNCA FALLES TU OBJETIVO',
+  'LAS RAÍCES RECUERDAN',
+  'NO RESPIRES LAS ESPORAS',
+  'EL FONDO NO TIENE FIN',
+  'TODO TERMINA AQUÍ',
+];
 
 function clampInteger(value: number, min: number, max: number): number {
   if (!Number.isFinite(value)) {
@@ -48,10 +68,12 @@ export function killScore(kind: string): number {
 
 /** Nombre del piso con numerico romano, como "BASEMENT II" en la referencia. */
 export function floorTitle(floor: number): string {
-  return floor === 2 ? 'SOTOBOSQUE II' : 'ENTRADA I';
+  const index = clampInteger(floor, 1, FLOOR_COUNT) - 1;
+  return FLOOR_TITLES[index] ?? FLOOR_TITLES[0]!;
 }
 
 /** Frase breve bajo el nombre del piso en el mapa ampliado. */
 export function floorFlavor(floor: number): string {
-  return floor === 2 ? 'NUNCA FALLES TU OBJETIVO' : 'BUENA SUERTE, ENTRENADOR';
+  const index = clampInteger(floor, 1, FLOOR_COUNT) - 1;
+  return FLOOR_FLAVORS[index] ?? FLOOR_FLAVORS[0]!;
 }

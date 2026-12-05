@@ -12,7 +12,7 @@ import {
   type BombRewardState,
 } from '@back/core/combat/RoomCombat';
 import type { Combatant, CombatantKind, RoomCombat, RunState } from '@back/core/combat/RoomCombat';
-import type { FloorIndex } from '@back/core/dungeon/types';
+import { FLOOR_COUNT, type FloorIndex } from '@back/core/dungeon/types';
 import {
   createHealth,
   HALF_HEARTS_PER_CONTAINER,
@@ -494,7 +494,7 @@ export function deserializeRunState(value: unknown): RestoredRunState | null {
   run.elapsedMs = integer(raw.elapsedMs, 0, 0, 360_000_000);
   run.score = integer(raw.score, 0, 0, 999_999);
 
-  const floor = integer(raw.floor, 1, 1, 2) as FloorIndex;
+  const floor = integer(raw.floor, 1, 1, FLOOR_COUNT) as FloorIndex;
   const currentRoom = integer(raw.currentRoom, 0, 0, 10000);
   const visitedRooms = new Set(
     Array.isArray(raw.visitedRooms)

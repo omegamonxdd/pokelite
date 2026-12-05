@@ -4,7 +4,7 @@ Resumen de la run y de los sistemas que la sostienen. La estructura de plantilla
 
 ## Bucle de run
 
-Inicio de run (personaje, semilla y ranura) → piso Entrada → piso Sotobosque → salas conectadas de combate y tesoro → jefe de piso → escalera → victoria tras el último piso, o muerte. La navegación la orquesta `src/front/scenes/GameScene.ts`; el grafo sale de `src/back/core/dungeon/DungeonLayoutGenerator.ts` y los tiles de `src/back/core/dungeon/FloorGenerator.ts`; la escalera y la condición de descenso están en `src/back/core/progression/stairs.ts`.
+Inicio de run (personaje, semilla y ranura) → seis pisos con salas conectadas de combate y tesoro → jefe de piso elegido al azar dentro de la pool de su pareja → escalera → victoria tras el sexto piso, o muerte. La navegación la orquesta `src/front/scenes/GameScene.ts`; el grafo sale de `src/back/core/dungeon/DungeonLayoutGenerator.ts` y los tiles de `src/back/core/dungeon/FloorGenerator.ts`; la escalera y la condición de descenso están en `src/back/core/progression/stairs.ts`.
 
 ## Sistemas
 
@@ -19,7 +19,7 @@ Inicio de run (personaje, semilla y ranura) → piso Entrada → piso Sotobosque
 | Objetos pasivos | Catálogo por pools y categorías, con efectos de contenedor o de stats. La elección es determinista por semilla. | `src/back/core/items/itemCatalog.ts`, `src/back/core/items/applyItem.ts`, `src/back/core/items/pickItem.ts` |
 | Pedestal de jefe | Objeto del pool `boss` sin repetir, disponible solo tras despejar y persistido por sala. | `src/back/core/items/pickItem.ts`, `src/front/scenes/GameScene.ts` |
 | Jefes por pareja de pisos | Pool por pareja de pisos, exclusión del jefe ya visto en la pareja y fases de forma solo/cardumen. | `src/back/core/boss/bossCatalog.ts`, `src/back/core/boss/bossPhases.ts` |
-| Salas y pisos | Mapa conectado, tesoro del segundo piso con llave, escalera que desciende y victoria tras el último piso. | `src/front/scenes/GameScene.ts`, `src/back/core/dungeon/FloorGenerator.ts` |
+| Salas y pisos | Seis pisos con pools de salas por pareja, mapa conectado, tesoro del segundo piso con llave, escalera que desciende y victoria tras el sexto piso. | `src/front/scenes/GameScene.ts`, `src/back/core/dungeon/FloorGenerator.ts` |
 | HUD y opciones | Reloj, minimapa, pausa, cámara activa, HUD de hallazgos/objetos y audio. | `src/front/scenes/GameScene.ts`, `src/front/ui/GameHud.ts`, `src/back/services/SettingsService.ts` |
 | Semilla determinista | Pisos, botín y pedestales reproducibles; la run guarda la semilla. | `src/back/core/save/RunSave.ts`, `src/back/core/loot/RoomClearReward.ts`, `src/back/core/items/pickItem.ts` |
 
@@ -28,7 +28,7 @@ Inicio de run (personaje, semilla y ranura) → piso Entrada → piso Sotobosque
 Solo se listan nombres; los valores concretos viven en `content/` y no se fijan en esta documentación.
 
 - **Personajes jugables:** Pichu (`content/characters/characters.json`).
-- **Jefes:** Wishiwashi y Pidgeot, pool `1-2` (`content/bosses/pools.json`, `content/enemies/enemies.json`).
+- **Jefes:** Wishiwashi y Pidgeot, presentes en las pools `1-2`, `3-4` y `5-6` (`content/bosses/pools.json`, `content/enemies/enemies.json`).
 - **Enemigos:** familias Slime y Bicho, con variantes de Pradera y Sotobosque (`content/enemies/enemies.json`).
 - **Objetos:** HP UP, PROTEINA, CARBOHIDRATOS, PP UP, PAÑUELO ELECCIÓN y CINTA ELECCIÓN; pools `treasure` y `boss` (`content/items/items.json`).
 

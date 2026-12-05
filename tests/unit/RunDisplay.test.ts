@@ -61,7 +61,19 @@ describe('rotulos de piso', () => {
   it('muestra el piso con numerico romano y su frase', () => {
     expect(floorTitle(1)).toBe('ENTRADA I');
     expect(floorTitle(2)).toBe('SOTOBOSQUE II');
+    expect(floorTitle(3)).toBe('RAÍCES III');
+    expect(floorTitle(4)).toBe('HONGOS IV');
+    expect(floorTitle(5)).toBe('ABISMO V');
+    expect(floorTitle(6)).toBe('NÚCLEO VI');
     expect(floorFlavor(1)).toBe('BUENA SUERTE, ENTRENADOR');
     expect(floorFlavor(2)).toBe('NUNCA FALLES TU OBJETIVO');
+    expect(floorFlavor(6)).toBe('TODO TERMINA AQUÍ');
+  });
+
+  it('acota pisos fuera de rango al primero o al último', () => {
+    expect(floorTitle(0)).toBe('ENTRADA I');
+    expect(floorTitle(7)).toBe('NÚCLEO VI');
+    expect(floorFlavor(-3)).toBe('BUENA SUERTE, ENTRENADOR');
+    expect(floorFlavor(99)).toBe('TODO TERMINA AQUÍ');
   });
 });

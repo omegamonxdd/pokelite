@@ -121,6 +121,10 @@ export function recordBossForFloor(
   if (index < usedBossIds.length) {
     usedBossIds[index] = bossId;
   } else {
+    // Mantiene el índice por piso aunque se salte pisos en desarrollo.
+    while (usedBossIds.length < index) {
+      usedBossIds.push('');
+    }
     usedBossIds.push(bossId);
   }
   return usedBossIds;

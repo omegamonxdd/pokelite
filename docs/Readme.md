@@ -1,6 +1,6 @@
 # Pokeisaac
 
-Roguelite 2D de salas, inspirado en *The Binding of Isaac*, protagonizado por Pokémon. El jugador recorre dos pisos de cueva, limpia salas, recoge objetos y desciende tras derrotar al jefe de cada piso.
+Roguelite 2D de salas, inspirado en *The Binding of Isaac*, protagonizado por Pokémon. El jugador recorre seis pisos de cueva, limpia salas, recoge objetos y desciende tras derrotar al jefe de cada piso.
 
 ## Stack
 
@@ -37,7 +37,7 @@ En los menús se navega con las flechas y se confirma con ENTER o ESPACIO; ESC v
 
 ## Estado actual
 
-Implementado: run de dos pisos, generación determinista por semilla, mapa de salas conectadas, combate, jefes por pareja de pisos, botín, objetos pasivos, vida por medias corazones, bombas, objeto activo y cartas, guardado por ranura, HUD, opciones y editor de salas.
+Implementado: run de seis pisos con pools de salas por pareja, generación determinista por semilla, mapa de salas conectadas, combate, jefes aleatorios por pareja de pisos, botín, objetos pasivos, vida por medias corazones, bombas, objeto activo y cartas, guardado por ranura, HUD, opciones y editor de salas.
 
 Pendiente: los jefes finales, los personajes de desbloqueo que aún no tienen datos en el catálogo y el sistema de trinkets.
 

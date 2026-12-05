@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import type { DeathData } from '@front/scenes/DeathScene';
+import { FLOOR_COUNT } from '@back/core/dungeon/types';
 import { formatRunTime } from '@back/core/ui/runDisplay';
 import { GAME_HEIGHT, GAME_WIDTH } from '@back/config/constants';
 import { SCENE_KEYS } from '@front/config/keys';
@@ -48,7 +49,7 @@ export class VictoryScene extends Phaser.Scene {
     const lines = [
       `SEED ${this.runInfo.seed}  RACHA ${streak}`,
       `TIEMPO ${formatRunTime(this.runInfo.elapsedMs ?? 0)}`,
-      `PISO ${this.runInfo.floor}/2  SALA ${this.runInfo.room}/${this.runInfo.roomCount}`,
+      `PISO ${this.runInfo.floor}/${FLOOR_COUNT}  SALA ${this.runInfo.room}/${this.runInfo.roomCount}`,
       `PERSONAJE ${this.runInfo.character}`,
       `B ${this.runInfo.bombs}  C ${this.runInfo.coins}  L ${this.runInfo.keys}  Q ${this.runInfo.cards}`,
       `CADENCIA ${this.runInfo.stats.tears.toFixed(2)}  DANO ${this.runInfo.stats.damage.toFixed(2)}`,

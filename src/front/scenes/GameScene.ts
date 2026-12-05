@@ -55,11 +55,12 @@ import {
   serializeRunState,
 } from '@back/core/save/RunSave';
 import { enemySpriteFolder } from '@back/core/sprites/spriteNames';
-import type {
-  DungeonDirection,
-  DungeonDifficulty,
-  FloorIndex,
-  FloorModel,
+import {
+  FLOOR_COUNT,
+  type DungeonDirection,
+  type DungeonDifficulty,
+  type FloorIndex,
+  type FloorModel,
 } from '@back/core/dungeon/types';
 import { loadBundledRoomLibrary } from '@back/core/rooms/bundledRooms';
 import { effectiveAllowed } from '@back/core/rooms/doorSlots';
@@ -113,6 +114,32 @@ const PLAYER_SLEEP_AFTER_MS = 2500;
 const BOMB_FUSE_MS = 2000;
 /** Duración del fogonazo de la explosión. */
 const EXPLOSION_FX_MS = 260;
+
+/** Nombres cortos de los seis pisos, alineados con `floorTitle`. */
+const FLOOR_NAMES: readonly string[] = [
+  'ENTRADA',
+  'SOTOBOSQUE',
+  'RAÍCES',
+  'HONGOS',
+  'ABISMO',
+  'NÚCLEO',
+];
+
+/** Atajos de desarrollo: Shift + 1..6 salta al piso indicado. */
+const DEBUG_FLOOR_KEYS: Readonly<Record<string, FloorIndex>> = {
+  Digit1: 1,
+  Numpad1: 1,
+  Digit2: 2,
+  Numpad2: 2,
+  Digit3: 3,
+  Numpad3: 3,
+  Digit4: 4,
+  Numpad4: 4,
+  Digit5: 5,
+  Numpad5: 5,
+  Digit6: 6,
+  Numpad6: 6,
+};
 
 /** Convierte la dirección cardinal del disparo a la fila PMD correspondiente. */
 function pmdDirectionFromPoint(point: Point): PmdDirection {
@@ -1080,14 +1107,11 @@ export class GameScene extends Phaser.Scene {
 
     this.input.keyboard?.on('keydown', (event: KeyboardEvent) => {
       // Debug de desarrollo: en la run normal el piso solo cambia con escalera.
-      const debugFloor =
-        event.code === 'Digit1' || event.code === 'Numpad1'
-          ? 1
-          : event.code === 'Digit2' || event.code === 'Numpad2'
-            ? 2
-            : undefined;
+      const debugFloor = DEBUG_FLOOR_KEYS[event.code];
       if (import.meta.env.DEV && event.shiftKey && debugFloor !== undefined) {
-        this.enterFloor(debugFloor as FloorIndex);
+        this.visitedRooms.clear();
+        this.run.revealedSecrets.clear();
+        this.enterFloor(debugFloor);
       }
       // Evita el scroll de la página; el disparo se resuelve en update() con Key.isDown.
       if (
@@ -1126,7 +1150,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private floorName(): string {
-    return this.floorIndex === 1 ? 'ENTRADA' : 'SOTOBOSQUE';
+    return FLOOR_NAMES[this.floorIndex - 1] ?? FLOOR_NAMES[0]!;
   }
 
   /** Mapa ampliado translúcido: la partida sigue activa mientras está abierto. */
@@ -1162,7 +1186,7 @@ export class GameScene extends Phaser.Scene {
       difficulty: this.difficulty,
       seed: this.seed,
       floor: this.floorIndex,
-      floorName: this.floorIndex === 1 ? 'ENTRADA' : 'SOTOBOSQUE',
+      floorName: this.floorName(),
       room: this.currentRoom + 1,
       roomCount: this.floor.layout.rooms.length,
       elapsedMs: this.run.elapsedMs,
@@ -1625,12 +1649,12 @@ export class GameScene extends Phaser.Scene {
   }
 
   private descend(): void {
-    if (this.floorIndex === 1) {
+    if (this.floorIndex < FLOOR_COUNT) {
       // El mapa es por piso: al bajar se reinicia la exploración para no heredar
       // salas visitadas ni secretas reveladas del piso anterior.
       this.visitedRooms.clear();
       this.run.revealedSecrets.clear();
-      this.enterFloor(2);
+      this.enterFloor((this.floorIndex + 1) as FloorIndex);
       return;
     }
     this.win();

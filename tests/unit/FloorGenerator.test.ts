@@ -5,6 +5,7 @@ import {
   FLOOR_WIDTH,
   generateFirstTwoFloors,
   generateFloor,
+  generateRunFloors,
   revealSecretRoom,
   roomConnectionKey,
   ROOM_BLOCKS,
@@ -13,7 +14,12 @@ import {
   DUNGEON_GRID_SIZE,
   generateDungeonLayout,
 } from '@back/core/dungeon/DungeonLayoutGenerator';
-import { isSolid, type FloorModel, type Position } from '@back/core/dungeon/types';
+import {
+  FLOOR_COUNT,
+  isSolid,
+  type FloorModel,
+  type Position,
+} from '@back/core/dungeon/types';
 import { loadBundledRoomLibrary } from '@back/core/rooms/bundledRooms';
 import {
   createRoomView,
@@ -260,8 +266,13 @@ describe('FloorGenerator', () => {
     const boss1 = floor1.instances.find((instance) => instance.special === 'boss');
     const boss2 = floor2.instances.find((instance) => instance.special === 'boss');
 
-    expect(boss1?.templateId).toBe('boss-pradera-01');
-    expect(boss2?.templateId).toBe('boss-sotobosque-01');
+    expect(boss1?.templateId).toBeDefined();
+    expect(boss2?.templateId).toBeDefined();
+    // En la pool 1-2 cualquiera de las dos plantillas de jefe puede salir en
+    // cualquiera de los dos pisos.
+    const bossTemplates = ['boss-pradera-01', 'boss-sotobosque-01'];
+    expect(bossTemplates).toContain(boss1?.templateId);
+    expect(bossTemplates).toContain(boss2?.templateId);
     expect(boss1?.entities.find((entity) => entity.type === 'boss')?.variant).toBe(usedBossIds[0]);
     expect(boss2?.entities.find((entity) => entity.type === 'boss')?.variant).toBe(usedBossIds[1]);
     expect(new Set(usedBossIds).size).toBe(2);
@@ -397,6 +408,97 @@ describe('FloorGenerator', () => {
     };
     expect(openDoor(parentInstance, reveal!.parentKey)).toBe(true);
     expect(openDoor(instance, reveal!.secretKey)).toBe(true);
+  });
+
+  it('usa plantilla de jefe aunque la sala sea una L de banda 1', () => {
+    const library = loadBundledRoomLibrary();
+    const model = generateFloor(2, 43);
+    const boss = model.instances.find((instance) => instance.special === 'boss')!;
+    expect(boss.shape).toBe('L');
+    expect(library.find(boss.templateId)?.type).toBe('boss');
+    expect(boss.entities.some((entity) => entity.type === 'boss')).toBe(true);
+  });
+
+  it('revela secretas en salas L de varios seeds sin perder puertas', () => {
+    const library = loadBundledRoomLibrary();
+    const openDoor = (instance: FloorModel['instances'][number], key: string): boolean => {
+      const template = library.find(instance.templateId)!;
+      const direction = key.split(':')[0] as DoorDirection;
+      const view = createRoomView(
+        template,
+        instance.shape,
+        GAME_WIDTH,
+        GAME_HEIGHT,
+        instance.entities,
+        new Set(instance.connections),
+      );
+      return view.doors[direction].some(
+        (slot) => slot.allowed && doorConnectionKey(direction, slot) === key,
+      );
+    };
+    for (const seed of [4, 43]) {
+      for (const model of generateFirstTwoFloors(seed)) {
+        for (const special of model.layout.specials) {
+          if (special.roomId === undefined) {
+            continue;
+          }
+          const instance = model.instances[special.roomId]!;
+          const reveal = revealSecretRoom(model, special.roomId);
+          if (!reveal) {
+            continue;
+          }
+          const parent = model.instances[reveal.parentIndex]!;
+          expect(openDoor(parent, reveal.parentKey), `seed ${seed} parent`).toBe(true);
+          expect(openDoor(instance, reveal.secretKey), `seed ${seed} secret`).toBe(true);
+        }
+      }
+    }
+  });
+
+  it('genera los seis pisos deterministas en orden', () => {
+    const first = generateRunFloors(2026);
+    const second = generateRunFloors(2026);
+    expect(first).toHaveLength(FLOOR_COUNT);
+    expect(first.map((floor) => floor.index)).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(first.map((floor) => floor.tiles)).toEqual(second.map((floor) => floor.tiles));
+  });
+
+  it('reparte los dos jefes actuales por pareja en los seis pisos', () => {
+    const floors = generateRunFloors(9876);
+    const current = ['wishiwashi', 'pidgeot'];
+    const bosses = floors.map((model, index) => {
+      const bossRoom = model.instances.find((instance) => instance.special === 'boss');
+      expect(bossRoom, `piso ${index + 1}`).toBeDefined();
+      const boss = bossRoom?.entities.find((entity) => entity.type === 'boss');
+      expect(boss, `piso ${index + 1}`).toBeDefined();
+      expect(current).toContain(boss?.variant);
+      return boss?.variant;
+    });
+    for (const first of [0, 2, 4]) {
+      expect(bosses[first + 1], `pareja ${first / 2 + 1}`).not.toBe(bosses[first]);
+    }
+  });
+
+  it('revela secretas también en los pisos nuevos', () => {
+    const floors = generateRunFloors(2026);
+    expect(floors).toHaveLength(FLOOR_COUNT);
+    for (const model of floors) {
+      let revealed = 0;
+      for (const special of model.layout.specials) {
+        if (special.roomId === undefined) {
+          continue;
+        }
+        const secret = model.instances[special.roomId];
+        if (secret?.hidden !== true) {
+          continue;
+        }
+        const reveal = revealSecretRoom(model, special.roomId);
+        expect(reveal, `piso ${model.index}`).not.toBeNull();
+        expect(model.layout.rooms[special.roomId]?.hidden).toBe(false);
+        revealed += 1;
+      }
+      expect(revealed, `piso ${model.index}`).toBeGreaterThan(0);
+    }
   });
 
   it('cada puerta enruta a su vecino exacto y a una ranura abierta del destino', () => {

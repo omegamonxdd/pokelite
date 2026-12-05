@@ -3,6 +3,23 @@ import { resolve } from 'node:path';
 import { defineConfig, type Plugin } from 'vitest/config';
 
 /**
+ * Mismo criterio que `safeRoomFileName` del editor, aplicado en el servidor:
+ * minúsculas, sin acentos ni separadores de ruta, extensión `.json`.
+ */
+function normalizeRoomFileName(raw: string): string {
+  const base = raw
+    .trim()
+    .replace(/\.json$/i, '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/-{2,}/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return `${base || 'sala'}.json`;
+}
+
+/**
  * Endpoint exclusivo de desarrollo: el editor escribe el JSON directamente en
  * content/rooms/. No se incluye en el build de producción.
  */
@@ -26,33 +43,50 @@ function roomEditorSavePlugin(): Plugin {
         request.on('end', async () => {
           try {
             const payload = JSON.parse(body) as { fileName?: unknown; content?: unknown };
-            if (
-              typeof payload.fileName !== 'string' ||
-              !/^[a-z0-9-]+\.json$/.test(payload.fileName) ||
-              typeof payload.content !== 'string'
-            ) {
+            if (typeof payload.fileName !== 'string' || typeof payload.content !== 'string') {
               response.statusCode = 400;
               response.end('Solicitud inválida');
               return;
             }
 
+            const fileName = normalizeRoomFileName(payload.fileName);
+            if (fileName.length > 120) {
+              response.statusCode = 400;
+              response.end('Nombre de archivo demasiado largo');
+              return;
+            }
+
+            let content: { id?: unknown };
+            try {
+              content = JSON.parse(payload.content) as { id?: unknown };
+            } catch {
+              response.statusCode = 400;
+              response.end('El contenido no es JSON válido');
+              return;
+            }
+            const id = content.id;
+            if (typeof id !== 'string' || id.trim() === '') {
+              response.statusCode = 400;
+              response.end('La sala necesita un id');
+              return;
+            }
+
             const directory = resolve(process.cwd(), 'content/rooms');
-            const id = (JSON.parse(payload.content) as { id?: unknown }).id;
             const files = await readdir(directory).catch(() => [] as string[]);
-            for (const file of files.filter((name) => name.endsWith('.json') && name !== payload.fileName)) {
+            for (const file of files.filter((name) => name.endsWith('.json') && name !== fileName)) {
               const existing = JSON.parse(
                 await readFile(resolve(directory, file), 'utf8'),
               ) as { id?: unknown };
               if (existing.id === id) {
                 response.statusCode = 400;
-                response.end(`ID repetido: ${String(id)} (${file})`);
+                response.end(`ID repetido: ${id} (${file})`);
                 return;
               }
             }
             await mkdir(directory, { recursive: true });
-            await writeFile(resolve(directory, payload.fileName), payload.content, 'utf8');
+            await writeFile(resolve(directory, fileName), payload.content, 'utf8');
             response.setHeader('Content-Type', 'application/json');
-            response.end(JSON.stringify({ ok: true, path: `content/rooms/${payload.fileName}` }));
+            response.end(JSON.stringify({ ok: true, path: `content/rooms/${fileName}` }));
           } catch (error) {
             response.statusCode = 500;
             response.end(JSON.stringify({ ok: false, error: String(error) }));

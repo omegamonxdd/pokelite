@@ -10,9 +10,10 @@ import {
   isLCutoutCell,
   isTemplateSizeForShape,
 } from '@back/core/rooms/roomShapes';
+import { FLOOR_COUNT } from '@back/core/dungeon/types';
 import {
-  BIOME_FLOOR,
   BLOCKING_ENTITIES,
+  ROOM_BIOMES,
   type DoorDirection,
   type DoorSlot,
   type RoomEntityType,
@@ -83,12 +84,13 @@ export function validateRoomTemplate(input: RoomTemplate): RoomValidationResult 
     add('invalid-weight', `Peso inválido: ${template.weight}`);
   }
 
-  const expectedFloor = BIOME_FLOOR[template.biome];
-  if (expectedFloor === undefined || expectedFloor !== template.floor) {
-    add(
-      'invalid-biome-floor',
-      `El bioma ${template.biome} no corresponde al piso ${template.floor}`,
-    );
+  const validFloor =
+    Number.isInteger(template.floor) && template.floor >= 1 && template.floor <= FLOOR_COUNT;
+  if (!validFloor) {
+    add('invalid-biome-floor', `Piso inválido: ${template.floor} (1-${FLOOR_COUNT})`);
+  }
+  if (!ROOM_BIOMES.includes(template.biome)) {
+    add('invalid-biome-floor', `Bioma desconocido: ${String(template.biome)}`);
   }
 
   const { width, height } = template.size;
