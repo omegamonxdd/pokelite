@@ -16,7 +16,7 @@ Inicio de run (personaje, semilla y ranura) → seis pisos con salas conectadas 
 | Bombas | Se plantan y detonan a los 2 s. La explosión ocupa 3x3, daña, rompe rocas, canjea las recompensas ocultas y revela salas secretas. | `src/back/core/combat/RoomCombat.ts`, `src/back/core/combat/bombExplosion.ts`, `src/front/scenes/GameScene.ts` |
 | Activo y cartas | El activo solo se usa con las cargas llenas y golpea a toda la sala; la carta cura o entrega una carga. | `src/back/core/combat/RoomCombat.ts` |
 | Botín de sala | Nada, carta, moneda, corazón, corazón de alma, llave, bomba o cofre. La suerte y la dificultad influyen; se hace una tirada por sala. Cada hoja de hierba alta cortada tira su propio botín: 2,5 % corazón rojo, 5 % moneda y 1 % corazón azul. | `src/back/core/loot/RoomClearReward.ts` |
-| Objetos pasivos | Catálogo por pools y categorías, con efectos de contenedor o de stats. La elección es determinista por semilla. | `src/back/core/items/itemCatalog.ts`, `src/back/core/items/applyItem.ts`, `src/back/core/items/pickItem.ts` |
+| Objetos pasivos | Catálogo por pools y categorías, con efectos de contenedor o de stats. La elección es determinista por semilla y un objeto que ya apareció no vuelve a salir en la run. | `src/back/core/items/itemCatalog.ts`, `src/back/core/items/applyItem.ts`, `src/back/core/items/pickItem.ts` |
 | Pedestal de jefe | Objeto del pool `boss` sin repetir, disponible solo tras despejar y persistido por sala. | `src/back/core/items/pickItem.ts`, `src/front/scenes/GameScene.ts` |
 | Jefes por pareja de pisos | Pool por pareja de pisos, exclusión del jefe ya visto en la pareja y fases de forma solo/cardumen. | `src/back/core/boss/bossCatalog.ts`, `src/back/core/boss/bossPhases.ts` |
 | Salas y pisos | Seis pisos con pools de salas por pareja, mapa conectado, tesoro del segundo piso con llave, escalera que desciende y victoria tras el sexto piso. | `src/front/scenes/GameScene.ts`, `src/back/core/dungeon/FloorGenerator.ts` |
@@ -30,7 +30,7 @@ Solo se listan nombres; los valores concretos viven en `content/` y no se fijan 
 - **Personajes jugables:** Pichu (`content/characters/characters.json`).
 - **Jefes:** Wishiwashi y Pidgeot, presentes en las pools `1-2`, `3-4` y `5-6` (`content/bosses/pools.json`, `content/enemies/enemies.json`).
 - **Enemigos:** familias Slime y Bicho, con variantes de Pradera y Sotobosque (`content/enemies/enemies.json`).
-- **Objetos:** HP UP, PROTEINA, CARBOHIDRATOS, PP UP, PAÑUELO ELECCIÓN y CINTA ELECCIÓN; pools `treasure` y `boss` (`content/items/items.json`).
+- **Objetos:** HP UP, PROTEINA, CARBOHIDRATOS, PP UP, PAÑUELO ELECCIÓN y CINTA ELECCIÓN; pools `treasure` y `boss` (`content/items/items.json`). Las pools `secret`, `chest`, `shop`, `pactArceus` y `pactGiratina` están definidas para contenido futuro.
 
 ## Persistencia
 

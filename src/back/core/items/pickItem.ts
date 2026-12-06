@@ -3,6 +3,7 @@ import {
   ITEM_CATALOG,
   type ItemCategory,
   type ItemDefinition,
+  type ItemPool,
 } from '@back/core/items/itemCatalog';
 import { SeededRng } from '@back/core/rng/SeededRng';
 
@@ -26,47 +27,96 @@ export function itemRng(seed: number, floor: number, roomId: number): ItemRng {
   return new SeededRng(itemSeed(seed, floor, roomId));
 }
 
+/** Estado mínimo de la run para saber qué objetos ya aparecieron. */
+export interface ItemRunState {
+  /** Objetos ya aplicados al jugador. */
+  items: readonly string[];
+  /** Objetos generados en un pedestal, aunque aún no se hayan recogido. */
+  pedestals?: ReadonlyMap<string, string>;
+  /** Objetos recogidos por sala; cubre guardados antiguos sin `items`. */
+  itemTaken?: ReadonlyMap<string, string>;
+}
+
 /**
- * Elige del catálogo filtrando por pool, calidad opcional y desbloqueos.
- * Devuelve `null` si no hay candidatos (por ejemplo, un pool aún vacío).
+ * Un objeto aparece una sola vez por run. Cuenta como aparecido si ya está en el
+ * inventario, si sigue en un pedestal o si se recogió y quedó registrado.
+ */
+export function appearedItemIds(run: ItemRunState): Set<string> {
+  const ids = new Set(run.items);
+  for (const itemId of run.pedestals?.values() ?? []) {
+    ids.add(itemId);
+  }
+  for (const itemId of run.itemTaken?.values() ?? []) {
+    ids.add(itemId);
+  }
+  return ids;
+}
+
+/**
+ * Elige del catálogo filtrando por pool, calidad opcional, desbloqueos y
+ * objetos ya aparecidos. Devuelve `null` si no hay candidatos.
  */
 export function pickItem(
-  pool: string,
+  pool: ItemPool,
   rng: ItemRng,
   quality?: ItemCategory,
   unlockedIds: Iterable<string> = [],
   eventCounts: Readonly<Record<string, number>> = {},
+  excludedIds: ReadonlySet<string> = new Set(),
 ): ItemDefinition | null {
   const candidates = ITEM_CATALOG.filter(
     (item) =>
       item.pools.includes(pool) &&
       (quality === undefined || item.category === quality) &&
-      isItemUnlocked(item, unlockedIds, eventCounts),
+      isItemUnlocked(item, unlockedIds, eventCounts) &&
+      !excludedIds.has(item.id),
   );
   return candidates.length > 0 ? rng.pick(candidates) : null;
 }
 
-/** Objeto del pedestal de jefe, sin repetir los que ya están en el inventario. */
+/**
+ * Igual que `pickItem` pero deriva el filtro de la run completa. Es la vía que
+ * usan los pedestales para no repetir un objeto que ya apareció.
+ */
+export function pickPoolItem(
+  pool: ItemPool,
+  run: ItemRunState,
+  rng: ItemRng,
+  quality?: ItemCategory,
+  unlockedIds: Iterable<string> = [],
+  eventCounts: Readonly<Record<string, number>> = {},
+): ItemDefinition | null {
+  return pickItem(
+    pool,
+    rng,
+    quality,
+    unlockedIds,
+    eventCounts,
+    appearedItemIds(run),
+  );
+}
+
+/** Objeto del pedestal de jefe, sin repetir los que ya aparecieron en la run. */
 export function pickBossItem(
-  run: { items: readonly string[] },
+  run: ItemRunState,
   seed: number,
   floor: number,
   roomId: number,
   unlockedIds: Iterable<string> = [],
   eventCounts: Readonly<Record<string, number>> = {},
 ): ItemDefinition | null {
-  const owned = new Set(run.items);
-  const candidates = ITEM_CATALOG.filter(
-    (item) =>
-      item.pools.includes('boss') &&
-      !owned.has(item.id) &&
-      isItemUnlocked(item, unlockedIds, eventCounts),
+  return pickPoolItem(
+    'boss',
+    run,
+    itemRng(seed, floor, roomId),
+    undefined,
+    unlockedIds,
+    eventCounts,
   );
-  return candidates.length > 0 ? itemRng(seed, floor, roomId).pick(candidates) : null;
 }
 
 /** Estado de pedestals y objetos ya recogidos, tal como se guarda en la run. */
-export interface BossPedestalRun {
+export interface BossPedestalRun extends ItemRunState {
   items: readonly string[];
   pedestals: ReadonlyMap<string, string>;
   itemTaken: ReadonlyMap<string, string>;

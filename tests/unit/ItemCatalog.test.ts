@@ -10,10 +10,12 @@ import {
   type ItemDefinition,
 } from '@back/core/items/itemCatalog';
 import {
+  appearedItemIds,
   bossPedestalItem,
   itemRng,
   pickBossItem,
   pickItem,
+  pickPoolItem,
 } from '@back/core/items/pickItem';
 import { POKE_ITEM_SLUGS } from '@back/core/items/pokeItemSlugs';
 import { createRunState } from '@back/core/combat/RoomCombat';
@@ -208,6 +210,46 @@ describe('pools, calidad y desbloqueos', () => {
     expect(
       pickBossItem({ items: ['5', '6'] }, 12345, 1, 7),
     ).toBeNull();
+  });
+
+  it('un objeto que ya apareció no vuelve a salir en otra sala', () => {
+    const key = '1-7';
+    const run = {
+      items: ['1', '2'],
+      pedestals: new Map<string, string>([[key, '3']]),
+      itemTaken: new Map<string, string>([['1-4', '2']]),
+    };
+    expect([...appearedItemIds(run)].sort()).toEqual(['1', '2', '3']);
+
+    // Solo queda el 4 en la pool de tesoro.
+    expect(pickPoolItem('treasure', run, itemRng(12345, 1, 8))?.id).toBe('4');
+
+    // Con los cuatro aparecidos (3 sigue en el pedestal), no ofrece nada.
+    run.items.push('4');
+    expect(pickPoolItem('treasure', run, itemRng(12345, 1, 9))).toBeNull();
+  });
+
+  it('pickItem acepta objetos excluidos de forma explícita', () => {
+    const excluded = new Set(['1', '2', '3']);
+    expect(
+      pickItem('treasure', itemRng(12345, 1, 7), undefined, [], {}, excluded)?.id,
+    ).toBe('4');
+  });
+
+  it('descarta pools desconocidas al parsear un objeto', () => {
+    const valid = {
+      id: 'prueba',
+      name: 'PRUEBA',
+      description: 'Prueba.',
+      category: 1,
+      effect: { type: 'speed', amount: 0.2 },
+      unlock: { kind: 'base' },
+    };
+
+    expect(parseItemDefinition({ ...valid, pools: ['desconocida'] })).toBeNull();
+    expect(
+      parseItemDefinition({ ...valid, pools: ['treasure', 'desconocida'] })?.pools,
+    ).toEqual(['treasure']);
   });
 
   it('los objetos de jefe quedan fuera del progreso de desbloqueos', () => {

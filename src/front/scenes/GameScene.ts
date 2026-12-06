@@ -5,7 +5,7 @@ import { explodeBomb, secretCellKey } from '@back/core/combat/bombExplosion';
 import { totalHealth } from '@back/core/health/PlayerHealth';
 import { applyItem } from '@back/core/items/applyItem';
 import { describeItemById, getItem } from '@back/core/items/itemCatalog';
-import { bossPedestalItem, itemRng, pickItem } from '@back/core/items/pickItem';
+import { bossPedestalItem, itemRng, pickPoolItem } from '@back/core/items/pickItem';
 import {
   collectLootAt,
   LOOT_COLORS,
@@ -492,8 +492,9 @@ export class GameScene extends Phaser.Scene {
             this.combat.cleared,
             this.unlockedIds,
           )
-        : pickItem(
+        : pickPoolItem(
             'treasure',
+            this.run,
             itemRng(this.seed, this.floorIndex, roomId),
             undefined,
             this.unlockedIds,

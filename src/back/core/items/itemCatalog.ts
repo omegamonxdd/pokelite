@@ -8,6 +8,22 @@ import { safeSpriteName } from '@back/core/sprites/spriteNames';
 export type ItemCategory = 1 | 2;
 export type ItemEffectType = 'healthContainer' | 'damage' | 'speed' | 'tears';
 
+/**
+ * Origen de los objetos pasivos. `chest`, `pactArceus` y `pactGiratina` quedan
+ * reservadas para sistemas futuros; el resto ya tiene flujo de aparición.
+ */
+export const ITEM_POOLS = [
+  'treasure',
+  'boss',
+  'secret',
+  'chest',
+  'shop',
+  'pactArceus',
+  'pactGiratina',
+] as const;
+
+export type ItemPool = (typeof ITEM_POOLS)[number];
+
 export interface ItemEffect {
   type: ItemEffectType;
   /** Medias vidas en `healthContainer`; unidades de stat en el resto. */
@@ -38,7 +54,7 @@ export interface ItemDefinition {
   name: string;
   description: string;
   category: ItemCategory;
-  pools: readonly string[];
+  pools: readonly ItemPool[];
   /** Primer efecto; se conserva por compatibilidad con el formato original. */
   effect: ItemEffect;
   /** Todos los efectos, aplicados en orden. Ausente en definiciones antiguas. */
@@ -123,7 +139,9 @@ export function parseItemDefinition(value: unknown): ItemDefinition | null {
     return null;
   }
   const pools = Array.isArray(raw.pools)
-    ? raw.pools.filter((pool): pool is string => typeof pool === 'string' && pool.length > 0)
+    ? raw.pools.filter((pool): pool is ItemPool =>
+        ITEM_POOLS.includes(pool as ItemPool),
+      )
     : [];
   if (pools.length === 0) {
     return null;
