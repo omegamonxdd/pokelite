@@ -234,9 +234,7 @@ describe('FloorGenerator', () => {
         expect(instance.lockDoors).toBe(false);
         expect(instance.activeCharges).toBe(0);
         expect(instance.special).toBe('start');
-        expect(instance.templateId).toBe(
-          model.index === 1 ? 'inicio-pradera-01' : 'inicio-sotobosque-01',
-        );
+        expect(instance.templateId).toBe('inicio-01');
         expect(instance.entities.map((entity) => entity.type)).toEqual(['playerSpawn']);
       }
     }
@@ -257,7 +255,7 @@ describe('FloorGenerator', () => {
     }
     expect(trapRooms).toBeGreaterThan(0);
     expect(bombRewardRooms).toBeGreaterThan(0);
-  }, 20000);
+  });
 
   it('usa la plantilla de jefe de cada piso y registra el jefe elegido', () => {
     const usedBossIds: string[] = [];

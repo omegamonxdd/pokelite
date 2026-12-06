@@ -1,7 +1,15 @@
 import { healHealth, type HealthState } from '@back/core/health/PlayerHealth';
 import { SeededRng } from '@back/core/rng/SeededRng';
 
-export type LootType = 'nothing' | 'card' | 'coin' | 'heart' | 'key' | 'bomb' | 'chest';
+export type LootType =
+  | 'nothing'
+  | 'card'
+  | 'coin'
+  | 'heart'
+  | 'soulHeart'
+  | 'key'
+  | 'bomb'
+  | 'chest';
 export type PickupType = Exclude<LootType, 'nothing'>;
 
 export interface LootPickup {
@@ -59,6 +67,7 @@ export const LOOT_LABELS: Record<PickupType, string> = {
   card: 'CARTA',
   coin: 'MONEDA',
   heart: 'CORAZON',
+  soulHeart: 'CORAZON AZUL',
   key: 'LLAVE',
   bomb: 'BOMBA',
   chest: 'COFRE',
@@ -68,10 +77,45 @@ export const LOOT_COLORS: Record<PickupType, number> = {
   card: 0x8be9fd,
   coin: 0xffd75e,
   heart: 0xe05260,
+  soulHeart: 0x6fb7ff,
   key: 0xc084fc,
   bomb: 0x9aa5b1,
   chest: 0xff9f43,
 };
+
+/**
+ * Botín al cortar una hoja de hierba alta. Un único roll acumulado reparte
+ * 2,5 % corazón rojo, 5 % moneda y 1 % corazón azul; el resto no suelta nada.
+ */
+export const TALL_GRASS_DROP_CHANCES = {
+  heart: 0.025,
+  coin: 0.05,
+  soulHeart: 0.01,
+} as const;
+
+export function tallGrassDropForRoll(roll: number): PickupType | null {
+  if (!Number.isFinite(roll) || roll < 0) {
+    return null;
+  }
+  // Umbrales literales para que los bordes exactos (0,075 y 0,085) no cambien
+  // por el redondeo binario de sumar 0,025 + 0,05.
+  if (roll < TALL_GRASS_DROP_CHANCES.heart) {
+    return 'heart';
+  }
+  if (roll < 0.075) {
+    return 'coin';
+  }
+  if (roll < 0.085) {
+    return 'soulHeart';
+  }
+  return null;
+}
+
+/** Tirada reproducible por hoja, sala y seed de la run. */
+export function rollTallGrassDrop(seed: number, key: string, grassId: string): PickupType | null {
+  const rng = new SeededRng(hashKey(`${seed}:${key}:grass:${grassId}`));
+  return tallGrassDropForRoll(rng.next());
+}
 
 /** En Repentance la suerte solo cuenta entre 0 y 10 para botín de sala. */
 export function clampLuck(luck: number): number {
@@ -177,6 +221,9 @@ export function applyLootPickup(target: RewardTarget, pickup: LootPickup): LootA
     case 'heart':
       // Como en Repentance, un corazón rojo con todos los contenedores llenos se desperdicia.
       healHealth(target.health, 'red', 2);
+      break;
+    case 'soulHeart':
+      healHealth(target.health, 'soul', 2);
       break;
     case 'key':
       target.keys += 1;

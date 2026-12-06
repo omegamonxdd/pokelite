@@ -246,6 +246,7 @@ function drawCanvas(): void {
     const glyph: Record<string, { color: string; text: string }> = {
       rock: { color: '#c9c2b4', text: '●' },
       pit: { color: '#050608', text: '○' },
+      tallGrass: { color: '#8fc63f', text: '❦' },
       enemy: { color: '#ff7c85', text: 'E' },
       boss: { color: '#ff4f68', text: 'B' },
       trap: { color: '#ffb347', text: 'T' },

@@ -509,6 +509,31 @@ describe('RoomCombat (botín de sala)', () => {
     expect(state.loot).toHaveLength(result.loot ? 1 : 0);
   });
 
+  it('los disparos cortan la hierba alta y la recuerdan en la run', () => {
+    const run = createRunState();
+    const combat = combatWith([]);
+    const options = {
+      player: { x: 1, y: 1 },
+      isWalkable: (x: number, y: number) => !(x === 2 && y === 1),
+      chargeReward: 1,
+      seed,
+      tallGrass: [{ id: 'grass-1', x: 2, y: 1 }],
+    };
+
+    fireProjectile(run, combat, { x: 0.5, y: 1 }, { x: 1, y: 0 });
+    const result = updateRoomCombat(run, combat, { ...options, deltaMs: 100 });
+    expect(result.brokenGrassIds).toEqual(['grass-1']);
+    expect(run.brokenGrass.get(combat.key)).toEqual(['grass-1']);
+    expect(combat.projectiles).toHaveLength(0);
+    const loot = getRoomLoot(run, combat.key);
+    expect(loot.loot).toHaveLength(result.grassDrops.length);
+
+    // La hoja ya cortada no vuelve a bloquear ni a soltar botín.
+    const repeat = updateRoomCombat(run, combat, { ...options, deltaMs: 100 });
+    expect(repeat.brokenGrassIds).toEqual([]);
+    expect(loot.loot).toHaveLength(result.grassDrops.length);
+  });
+
   it('guarda la suerte y el modo difícil en la run', () => {
     const run = createRunState({ luck: -5, hard: true });
     expect(run.luck).toBe(-5);

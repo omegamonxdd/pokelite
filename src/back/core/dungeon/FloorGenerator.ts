@@ -43,16 +43,16 @@ export const FLOOR_HEIGHT = DUNGEON_GRID_SIZE * ROOM_BLOCKS;
 const TILE_SIZE = 16;
 
 /**
- * Sala inicial de cada piso, vacía y fuera de la selección aleatoria. Las dos
- * plantillas existentes se alternan para no necesitar seis salas iniciales.
+ * Sala inicial única para todos los pisos: plantilla vacía y fuera de la
+ * selección aleatoria. El color por piso se resolverá más adelante con el tema.
  */
 const START_TEMPLATE_IDS: Record<FloorIndex, string> = {
-  1: 'inicio-pradera-01',
-  2: 'inicio-sotobosque-01',
-  3: 'inicio-pradera-01',
-  4: 'inicio-sotobosque-01',
-  5: 'inicio-pradera-01',
-  6: 'inicio-sotobosque-01',
+  1: 'inicio-01',
+  2: 'inicio-01',
+  3: 'inicio-01',
+  4: 'inicio-01',
+  5: 'inicio-01',
+  6: 'inicio-01',
 };
 
 /** Cuevas de pradera del Gran Subterráneo (Brilliant Diamond): verde, rocas sueltas y bosque interior. */

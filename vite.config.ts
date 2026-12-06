@@ -127,5 +127,8 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['tests/**/*.test.ts'],
+    // La generación de pisos es pesada: con todos los archivos en paralelo cada
+    // test puede superar los 5 s por defecto sin haber fallado.
+    testTimeout: 60_000,
   },
 });

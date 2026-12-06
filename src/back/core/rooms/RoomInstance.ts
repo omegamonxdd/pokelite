@@ -103,7 +103,8 @@ function nearestFloor(
 
 /**
  * Traduce las entidades de la plantilla a tiles del piso. Los marcadores
- * aleatorios se resuelven aquí con la seed de la sala.
+ * aleatorios se resuelven aquí con la seed de la sala, así que una recompensa
+ * aleatoria ya muestra su variante concreta al cargar la sala.
  */
 export function resolveRoomEntities(
   template: RoomTemplate,
@@ -124,11 +125,12 @@ export function resolveRoomEntities(
     if (!tile) {
       continue;
     }
+    const variant = entity.kind === 'fixed' ? entity.variant : resolveVariant(entity, rng);
     resolved.push({
       id: `${roomId}:${entity.id}`,
       sourceId: entity.id,
       type: entity.type,
-      variant: entity.kind === 'fixed' ? entity.variant : resolveVariant(entity, rng),
+      variant,
       x: tile.x,
       y: tile.y,
     });

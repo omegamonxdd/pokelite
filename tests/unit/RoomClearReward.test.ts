@@ -10,6 +10,8 @@ import {
   grantRoomClearLoot,
   lootTypeForRoll,
   rollRoomClearLoot,
+  rollTallGrassDrop,
+  tallGrassDropForRoll,
   type LootPickup,
   type RewardTarget,
 } from '@back/core/loot/RoomClearReward';
@@ -50,6 +52,20 @@ describe('RoomClearReward (Fase 9)', () => {
     expect(lootTypeForRoll(0.8)).toBe('bomb');
     expect(lootTypeForRoll(0.95)).toBe('chest');
     expect(lootTypeForRoll(1.5)).toBe('chest');
+  });
+
+  it('la hierba alta reparte 2,5 % corazón, 5 % moneda y 1 % corazón azul', () => {
+    expect(tallGrassDropForRoll(0)).toBe('heart');
+    expect(tallGrassDropForRoll(0.024)).toBe('heart');
+    expect(tallGrassDropForRoll(0.025)).toBe('coin');
+    expect(tallGrassDropForRoll(0.074)).toBe('coin');
+    expect(tallGrassDropForRoll(0.075)).toBe('soulHeart');
+    expect(tallGrassDropForRoll(0.084)).toBe('soulHeart');
+    expect(tallGrassDropForRoll(0.085)).toBeNull();
+    expect(tallGrassDropForRoll(Number.NaN)).toBeNull();
+    expect(rollTallGrassDrop(7, '1:0', 'grass-1')).toBe(
+      rollTallGrassDrop(7, '1:0', 'grass-1'),
+    );
   });
 
   it('el roll base suma dos uniformes escalados por la suerte', () => {

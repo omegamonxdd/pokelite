@@ -44,6 +44,7 @@ function fixture() {
   run.itemTaken.set(key, '1');
   run.pedestals.set(key, '2');
   run.brokenRocks.set(key, ['rock-1']);
+  run.brokenGrass.set(key, ['grass-1']);
   run.revealedSecrets.add('8,7');
 
   const combat = createRoomCombat(
@@ -154,6 +155,7 @@ describe('serializeRunState / deserializeRunState', () => {
     expect(saved.itemTaken).toEqual([{ key, itemId: '1' }]);
     expect(saved.pedestals).toEqual([{ key, itemId: '2' }]);
     expect(saved.brokenRocks).toEqual([{ key, ids: ['rock-1'] }]);
+    expect(saved.brokenGrass).toEqual([{ key, ids: ['grass-1'] }]);
     expect(saved.revealedSecrets).toEqual(['8,7']);
     expect(saved.rooms[0]?.enemies[0]).toMatchObject({ hp: 1, alive: false });
     expect(saved.rooms[0]?.bombRewards[0]?.collected).toBe(true);
@@ -180,6 +182,7 @@ describe('serializeRunState / deserializeRunState', () => {
     expect(restored!.run.itemTaken.get(key)).toBe('1');
     expect(restored!.run.pedestals.get(key)).toBe('2');
     expect(restored!.run.brokenRocks.get(key)).toEqual(['rock-1']);
+    expect(restored!.run.brokenGrass.get(key)).toEqual(['grass-1']);
     expect([...restored!.run.revealedSecrets]).toEqual(['8,7']);
     expect(restored!.floor).toBe(1);
     expect(restored!.currentRoom).toBe(2);

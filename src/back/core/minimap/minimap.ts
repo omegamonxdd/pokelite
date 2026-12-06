@@ -9,15 +9,12 @@ export type MinimapIcon = readonly [string, string, string];
 
 const SPECIAL_ICONS: Readonly<Record<RoomType, MinimapIcon | null>> = Object.freeze({
   normal: null,
-  trap: null,
-  puzzle: null,
   start: ['###', '#.#', '###'],
   boss: ['#.#', '###', '#.#'],
   shop: ['###', '.#.', '###'],
   treasure: ['.#.', '###', '.#.'],
   secret: ['###', '#..', '###'],
   superSecret: ['#.#', '.#.', '#.#'],
-  sacrifice: ['###', '...', '###'],
   arcade: ['##.', '#.#', '.##'],
 });
 

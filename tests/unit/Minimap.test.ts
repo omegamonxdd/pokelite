@@ -92,7 +92,6 @@ describe('minimap puro', () => {
       'treasure',
       'secret',
       'superSecret',
-      'sacrifice',
       'arcade',
       'start',
     ];

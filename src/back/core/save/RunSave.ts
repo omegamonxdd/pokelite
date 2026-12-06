@@ -101,6 +101,8 @@ export interface SerializedRunState {
   itemTaken: SerializedItemTaken[];
   pedestals: SerializedItemTaken[];
   brokenRocks: SerializedBrokenRocks[];
+  /** Hojas de hierba alta cortadas, por sala. Los guardados viejos no la traen. */
+  brokenGrass?: SerializedBrokenRocks[];
   revealedSecrets: string[];
   /** Reloj y puntuación que se muestran en el HUD y en el mapa. */
   elapsedMs: number;
@@ -148,7 +150,15 @@ export interface RestoredRunState {
 }
 
 const COMBATANT_KINDS: readonly CombatantKind[] = ['enemy', 'boss', 'trap'];
-const PICKUP_TYPES: readonly string[] = ['card', 'coin', 'heart', 'key', 'bomb', 'chest'];
+const PICKUP_TYPES: readonly string[] = [
+  'card',
+  'coin',
+  'heart',
+  'soulHeart',
+  'key',
+  'bomb',
+  'chest',
+];
 
 function serializeCombatant(combatant: Combatant): SerializedCombatant {
   return {
@@ -224,6 +234,7 @@ export function serializeRunState(run: RunState, context: RunSaveContext): Seria
     itemTaken: [...run.itemTaken].map(([key, itemId]) => ({ key, itemId })),
     pedestals: [...run.pedestals].map(([key, itemId]) => ({ key, itemId })),
     brokenRocks: [...run.brokenRocks].map(([key, ids]) => ({ key, ids: [...ids] })),
+    brokenGrass: [...run.brokenGrass].map(([key, ids]) => ({ key, ids: [...ids] })),
     revealedSecrets: [...run.revealedSecrets],
     elapsedMs: integer(run.elapsedMs, 0, 0, 360_000_000),
     score: integer(run.score, 0, 0, 999_999),
@@ -488,6 +499,7 @@ export function deserializeRunState(value: unknown): RestoredRunState | null {
   run.itemTaken = restoreItemPairs(raw.itemTaken);
   run.pedestals = restoreItemPairs(raw.pedestals);
   run.brokenRocks = restoreBrokenRocks(raw.brokenRocks);
+  run.brokenGrass = restoreBrokenRocks(raw.brokenGrass);
   run.revealedSecrets = new Set(
     restoreStringList(raw.revealedSecrets, 200).filter(isCellKey),
   );

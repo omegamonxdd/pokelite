@@ -23,7 +23,7 @@ export interface CellPosition {
   y: number;
 }
 
-const BLOCKING_TYPES = new Set(['rock', 'pit']);
+const BLOCKING_TYPES = new Set(['rock', 'pit', 'tallGrass']);
 
 /** Guarda la sala actual del editor para que la escena de prueba la lea al arrancar. */
 export function savePlaytestTemplate(

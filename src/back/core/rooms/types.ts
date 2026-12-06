@@ -9,10 +9,7 @@ export type RoomType =
   | 'shop'
   | 'secret'
   | 'superSecret'
-  | 'sacrifice'
-  | 'arcade'
-  | 'trap'
-  | 'puzzle';
+  | 'arcade';
 
 /**
  * Las formas del editor. Sus tamaños fijos viven en `roomShapes.ts`
@@ -49,16 +46,17 @@ export type RoomEntityType =
   | 'rock'
   | 'pit'
   | 'trap'
+  | 'tallGrass'
   | 'reward'
   | 'bombReward'
   | 'activeItem'
   | 'decoration';
 
 /**
- * Las rocas y los huecos cortan el paso; el resto de entidades no.
+ * Las rocas, los huecos y la hierba alta cortan el paso; el resto de entidades no.
  * Una entidad puede eximirse con `noBlockDoors` (por ejemplo una «caca»).
  */
-export const BLOCKING_ENTITIES: readonly RoomEntityType[] = ['rock', 'pit'];
+export const BLOCKING_ENTITIES: readonly RoomEntityType[] = ['rock', 'pit', 'tallGrass'];
 
 export interface RoomSize {
   width: number;

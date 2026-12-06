@@ -10,12 +10,12 @@ Inicio de run (personaje, semilla y ranura) → seis pisos con salas conectadas 
 
 | Sistema | Qué hace | Archivo |
 | --- | --- | --- |
-| Combate de sala | Enemigos, jefes y trampas. Las puertas se bloquean hasta despejar la sala o usar una bomba; las trampas dañan pero no cuentan para el despeje. | `src/back/core/combat/RoomCombat.ts` |
+| Combate de sala | Enemigos, jefes, trampas y hierba alta. Las puertas se bloquean hasta despejar la sala o usar una bomba; las trampas dañan pero no cuentan para el despeje, y los disparos cortan las hojas de hierba. | `src/back/core/combat/RoomCombat.ts`, `src/back/core/rooms/RoomView.ts` |
 | Disparo y stats | Dirección de disparo y proyectiles con vida ligada al rango. `PlayerStats` es la fuente única para movimiento y disparo. | `src/back/core/combat/RoomCombat.ts`, `src/back/core/stats/baseStats.ts`, `src/back/core/stats/PlayerStats.ts` |
 | Vida por medias corazones | Corazones rojo, de alma, negro, eterno y roto. El daño consume negro, luego alma y luego rojo; consumir un corazón negro provoca una explosión y el roto reduce la capacidad. | `src/back/core/health/PlayerHealth.ts` |
 | Bombas | Se plantan y detonan a los 2 s. La explosión ocupa 3x3, daña, rompe rocas, canjea las recompensas ocultas y revela salas secretas. | `src/back/core/combat/RoomCombat.ts`, `src/back/core/combat/bombExplosion.ts`, `src/front/scenes/GameScene.ts` |
 | Activo y cartas | El activo solo se usa con las cargas llenas y golpea a toda la sala; la carta cura o entrega una carga. | `src/back/core/combat/RoomCombat.ts` |
-| Botín de sala | Nada, carta, moneda, corazón, llave, bomba o cofre. La suerte y la dificultad influyen; se hace una tirada por sala. | `src/back/core/loot/RoomClearReward.ts` |
+| Botín de sala | Nada, carta, moneda, corazón, corazón de alma, llave, bomba o cofre. La suerte y la dificultad influyen; se hace una tirada por sala. Cada hoja de hierba alta cortada tira su propio botín: 2,5 % corazón rojo, 5 % moneda y 1 % corazón azul. | `src/back/core/loot/RoomClearReward.ts` |
 | Objetos pasivos | Catálogo por pools y categorías, con efectos de contenedor o de stats. La elección es determinista por semilla. | `src/back/core/items/itemCatalog.ts`, `src/back/core/items/applyItem.ts`, `src/back/core/items/pickItem.ts` |
 | Pedestal de jefe | Objeto del pool `boss` sin repetir, disponible solo tras despejar y persistido por sala. | `src/back/core/items/pickItem.ts`, `src/front/scenes/GameScene.ts` |
 | Jefes por pareja de pisos | Pool por pareja de pisos, exclusión del jefe ya visto en la pareja y fases de forma solo/cardumen. | `src/back/core/boss/bossCatalog.ts`, `src/back/core/boss/bossPhases.ts` |
@@ -41,7 +41,7 @@ Solo se listan nombres; los valores concretos viven en `content/` y no se fijan 
 | `pokeisaac.unlocks` | Logros, objetos, personajes y marcas de jefes finales. Los objetos base no cuentan. | `src/back/services/UnlockProgressService.ts`, `src/back/core/progress/RunMarks.ts` |
 | `pokeisaac.winStreak` | Victorias consecutivas. | `src/back/services/WinStreakService.ts` |
 
-`RunSave` guarda seed, personaje, piso, sala, salas visitadas, vida, stats, inventario, botín, jefes usados, pedestales, rocas, secretos, tiempo y puntuación de la run. `CONTINUAR` solo se habilita con un `runState` serializado; los pisos se regeneran desde la seed. Al morir o ganar se limpia la ranura, y la partida no se guarda frame a frame.
+`RunSave` guarda seed, personaje, piso, sala, salas visitadas, vida, stats, inventario, botín, jefes usados, pedestales, rocas, hierba cortada, secretos, tiempo y puntuación de la run. `CONTINUAR` solo se habilita con un `runState` serializado; los pisos se regeneran desde la seed. Al morir o ganar se limpia la ranura, y la partida no se guarda frame a frame.
 
 ## Controles
 

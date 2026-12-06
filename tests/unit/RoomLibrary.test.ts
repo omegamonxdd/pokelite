@@ -46,7 +46,7 @@ function makeTemplate(id: string, weight: number, floor: RoomTemplate['floor'] =
 describe('RoomLibrary', () => {
   it('carga y valida las plantillas incluidas en el repositorio', () => {
     const library = loadBundledRoomLibrary();
-    expect(library.size).toBe(16);
+    expect(library.size).toBe(14);
     expect(library.all().map((template) => template.type).sort()).toEqual([
       'boss',
       'boss',
@@ -60,8 +60,6 @@ describe('RoomLibrary', () => {
       'secret',
       'secret',
       'start',
-      'start',
-      'trap',
       'treasure',
       'treasure',
     ]);
@@ -83,12 +81,10 @@ describe('RoomLibrary', () => {
       'secret',
       'secret',
       'secret',
-      'trap',
       'treasure',
       'treasure',
     ]);
-    expect(library.query({ type: 'trap' })).toHaveLength(1);
-    expect(library.query({ type: 'start' })).toHaveLength(2);
+    expect(library.query({ type: 'start' })).toHaveLength(1);
     expect(library.query({ type: 'treasure' })).toHaveLength(2);
     expect(library.query({ shape: '2x2' })[0]?.activeCharges).toBe(2);
     // Las salas iniciales quedan fuera de las consultas sin `type`.
@@ -102,8 +98,8 @@ describe('RoomLibrary', () => {
     const withDown = library.query({ direction: 'down' }).map((t) => t.id);
     expect(withDown).toContain('normal-pradera-01');
     expect(withDown).toContain('boss-pradera-01');
-    expect(withDown).not.toContain('inicio-pradera-01');
-    expect(library.find('inicio-pradera-01')?.doors.down.some((slot) => slot.allowed)).toBe(true);
+    expect(withDown).not.toContain('inicio-01');
+    expect(library.find('inicio-01')?.doors.down.some((slot) => slot.allowed)).toBe(true);
   });
 
   it('filtra por clave de conexión completa, incluida la banda', () => {

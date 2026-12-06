@@ -60,6 +60,32 @@ describe('RoomInstance', () => {
     expect(slimes).toBeLessThan(450);
   });
 
+  it('resuelve la recompensa aleatoria al cargar la sala en vez de dejar «?»', () => {
+    const reward: RandomRoomEntity = {
+      id: 'random-reward',
+      kind: 'random',
+      type: 'reward',
+      group: 'treasure-l1',
+      options: [
+        { variant: 'key', weight: 1 },
+        { variant: 'coin', weight: 1 },
+        { variant: 'bomb', weight: 1 },
+      ],
+      x: 1,
+      y: 1,
+    };
+    const resolved = resolveRoomEntities(
+      templateWith([reward]),
+      1,
+      { x: 0, y: 0, width: 3, height: 3 },
+      new SeededRng(5),
+      () => true,
+    );
+    expect(resolved).toHaveLength(1);
+    expect(['key', 'coin', 'bomb']).toContain(resolved[0]!.variant);
+    expect(resolved[0]!.variant).not.toBe('?');
+  });
+
   it('da dos cargas a salas 2x2 y L, una al resto', () => {
     expect(defaultActiveCharges('2x2')).toBe(2);
     expect(defaultActiveCharges('L')).toBe(2);

@@ -21,7 +21,7 @@ Una sala nace como plantilla JSON, se valida al construir la librería, se insta
 | `shape` | Forma de tamaño fijo en `ROOM_SHAPE_SPECS` (`src/back/core/rooms/roomShapes.ts`). Las formas multicelda comparten un único muro en la costura. |
 | `grid` | Filas de `#` (pared) y `.` (suelo); una fila por unidad de `height` (`src/back/core/rooms/types.ts`). |
 | `doors` | `RoomDoorMask` por dirección. Cada `DoorSlot` tiene `index`, `allowed`, `edgeCell`, `forceOpen` y el derivado `autoBlocked` (`src/back/core/rooms/doorSlots.ts`). |
-| `entity` | `fixed` con `variant` o `random` con `group` y `options` ponderadas. Rocas y huecos bloquean el paso. |
+| `entity` | `fixed` con `variant` o `random` con `group` y `options` ponderadas. Rocas, huecos y hierba alta bloquean el paso; las hojas se cortan con disparos. |
 | `template` | `RoomTemplate` serializable: id, type, biome, floor, weight, shape, size, grid, doors, entities, `lockDoors` y `activeCharges`. |
 | `hidden` | `DungeonRoom` opcional: la sala existe en `layout.rooms` desde la generación, pero nace sin puertas y con `hidden: true`. Una bomba en el muro compartido llama a `revealSecretRoom` y añade la puerta a ambos lados. |
 | `secretLink` | En `RoomInstance`: índice de la sala padre y claves de la puerta vista desde cada lado. Se calcula al construir las instancias, antes de que la bomba revele la sala. |
@@ -47,7 +47,7 @@ La forma `L` recorta su cuadrante inferior derecho; es el único muro interior p
 - `size` debe ser entero (mínimo 3) y compatible con la `shape`; el grid debe tener exactamente `height` filas de `width` caracteres y usar solo `#` o `.`.
 - No se admiten muros internos salvo el recorte de la `L`; la comprobación se repite sobre la vista expandida.
 - Cada puerta necesita un índice válido y único, y debe estar sobre un muro. Debe existir al menos una puerta permitida.
-- Todas las puertas permitidas deben ser alcanzables por flood-fill sin cruzar rocas ni huecos, tanto en la plantilla como en la vista expandida.
+- Todas las puertas permitidas deben ser alcanzables por flood-fill sin cruzar rocas, huecos ni hierba alta, tanto en la plantilla como en la vista expandida.
 - Las entidades necesitan id único, tipo conocido, estar dentro del grid y sobre suelo. Las `random` exigen `group` y opciones con variante no vacía y peso válido.
 - Una entidad sólida delante de una puerta la auto-bloquea salvo `forceOpen` o `noBlockDoors`.
 - Dos plantillas con el mismo id hacen fallar la librería (`duplicate-room-id`).
@@ -59,7 +59,9 @@ La forma `L` recorta su cuadrante inferior derecho; es el único muro interior p
 3. Añadir entidades `fixed` o `random`. `playerSpawn` solo se usa en plantillas `start`; ajustar `weight`, `lockDoors` y `activeCharges` si hace falta.
 4. Validar con `importTemplate` (`src/back/core/rooms/importTemplate.ts`) o abrir el editor. El glob incluye el archivo automáticamente; no hay que registrarlo.
 
-`RoomLibrary.query` excluye las plantillas `start` de la selección aleatoria salvo que se pida explícitamente ese tipo, así que la sala inicial no sale por sorteo.
+`RoomLibrary.query` excluye las plantillas `start` de la selección aleatoria salvo que se pida explícitamente ese tipo, así que la sala inicial no sale por sorteo. Todos los pisos usan la misma plantilla `content/rooms/start-01.json`; el color por piso queda pendiente de aplicar desde el tema.
+
+Las recompensas `random` se resuelven con la seed de la sala al instanciarla, así que la vista muestra ya la variante concreta (llave, moneda o bomba) en lugar de un signo de interrogación.
 
 ## Pools por pareja de pisos
 

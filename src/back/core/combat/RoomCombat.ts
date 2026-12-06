@@ -22,7 +22,9 @@ import {
 import {
   createRoomLoot,
   grantRoomClearLoot,
+  rollTallGrassDrop,
   type LootPickup,
+  type PickupType,
   type RoomLootState,
 } from '@back/core/loot/RoomClearReward';
 import { defaultActiveCharges } from '@back/core/rooms/RoomInstance';
@@ -127,6 +129,8 @@ export interface RunState {
   pedestals: Map<string, string>;
   /** IDs de rocas destruidas a bomba, por sala. */
   brokenRocks: Map<string, string[]>;
+  /** IDs de hojas de hierba alta cortadas a disparo, por sala. */
+  brokenGrass: Map<string, string[]>;
   /** Celdas `x,y` de salas secretas reveladas a bomba. */
   revealedSecrets: Set<string>;
   /** Milisegundos jugados; alimenta el reloj HH:MM:SS del HUD y del mapa. */
@@ -150,6 +154,13 @@ export interface BombRewardSpawn {
   y: number;
 }
 
+/** Hoja de hierba alta viva, tal como viene de `RoomView.entities`. */
+export interface TallGrassSource {
+  id: string;
+  x: number;
+  y: number;
+}
+
 export interface BombRewardState extends BombRewardSpawn {
   collected: boolean;
 }
@@ -164,6 +175,8 @@ export interface CombatUpdateOptions {
   rewardPosition?: Point;
   /** Las salas de jefe entregan solo el pedestal, no botín genérico. */
   lootEnabled?: boolean;
+  /** Hojas de hierba alta vivas de la sala; los disparos las cortan. */
+  tallGrass?: readonly TallGrassSource[];
 }
 
 export interface CombatUpdateResult {
@@ -173,6 +186,10 @@ export interface CombatUpdateResult {
   chargesGained: number;
   loot: LootPickup | null;
   playerDead: boolean;
+  /** Hojas cortadas por proyectiles en este update. */
+  brokenGrassIds: string[];
+  /** Botín que soltaron esas hojas, en el mismo orden. */
+  grassDrops: PickupType[];
 }
 
 export const ACTIVE_CHARGE_MAX = 6;
@@ -253,6 +270,7 @@ export function createRunState(
     itemTaken: new Map(),
     pedestals: new Map(),
     brokenRocks: new Map(),
+    brokenGrass: new Map(),
     revealedSecrets: new Set(),
     elapsedMs: 0,
     score: 0,
@@ -589,15 +607,59 @@ function moveEnemy(
   }
 }
 
+function liveTallGrassAt(
+  run: RunState,
+  key: string,
+  sources: readonly TallGrassSource[] | undefined,
+  x: number,
+  y: number,
+): TallGrassSource | null {
+  if (!sources) {
+    return null;
+  }
+  const broken = new Set(run.brokenGrass.get(key) ?? []);
+  return sources.find((grass) => grass.x === x && grass.y === y && !broken.has(grass.id)) ?? null;
+}
+
+/** Corta una hoja, la guarda en la run y añade su botín a la sala. */
+function breakTallGrass(
+  run: RunState,
+  combat: RoomCombat,
+  grass: TallGrassSource,
+  seed: number,
+): PickupType | null {
+  const broken = run.brokenGrass.get(combat.key) ?? [];
+  if (!broken.includes(grass.id)) {
+    run.brokenGrass.set(combat.key, [...broken, grass.id]);
+  }
+  const drop = rollTallGrassDrop(seed, combat.key, grass.id);
+  if (drop) {
+    getRoomLoot(run, combat.key).loot.push({
+      id: `${combat.key}:grass:${grass.id}`,
+      type: drop,
+      x: grass.x,
+      y: grass.y,
+      collected: false,
+    });
+  }
+  return drop;
+}
+
 const EMPTY_RESULT: CombatUpdateResult = {
   damageTaken: 0,
   roomCleared: false,
   chargesGained: 0,
   loot: null,
   playerDead: false,
+  brokenGrassIds: [],
+  grassDrops: [],
 };
 /** Objeto de retorno reutilizable; `EMPTY_RESULT` permanece intacto como plantilla. */
-const REUSED_RESULT: CombatUpdateResult = { ...EMPTY_RESULT };
+const REUSED_RESULT: CombatUpdateResult = {
+  ...EMPTY_RESULT,
+  brokenGrassIds: [],
+  grassDrops: [],
+};
 
 /** Avanza enemigos y proyectiles, y resuelve el despeje de la sala. */
 export function updateRoomCombat(
@@ -608,6 +670,8 @@ export function updateRoomCombat(
   const seconds = Math.max(0, Math.min(options.deltaMs, 100)) / 1000;
   combat.fireCooldown -= options.deltaMs;
   run.invulnerableMs = Math.max(0, run.invulnerableMs - options.deltaMs);
+  const brokenGrassIds: string[] = [];
+  const grassDrops: PickupType[] = [];
 
   let damageTaken = 0;
   let playerDead = false;
@@ -631,7 +695,20 @@ export function updateRoomCombat(
     projectile.x += projectile.vx * seconds;
     projectile.y += projectile.vy * seconds;
     projectile.life -= seconds;
-    if (projectile.life <= 0 || !options.isWalkable(cellOf(projectile.x), cellOf(projectile.y))) {
+    const cellX = cellOf(projectile.x);
+    const cellY = cellOf(projectile.y);
+    if (projectile.life > 0) {
+      const grass = liveTallGrassAt(run, combat.key, options.tallGrass, cellX, cellY);
+      if (grass) {
+        const drop = breakTallGrass(run, combat, grass, options.seed);
+        brokenGrassIds.push(grass.id);
+        if (drop) {
+          grassDrops.push(drop);
+        }
+        continue;
+      }
+    }
+    if (projectile.life <= 0 || !options.isWalkable(cellX, cellY)) {
       continue;
     }
 
@@ -668,6 +745,8 @@ export function updateRoomCombat(
     result.chargesGained = 0;
     result.loot = null;
     result.playerDead = playerDead;
+    result.brokenGrassIds = brokenGrassIds;
+    result.grassDrops = grassDrops;
     return result;
   }
 
@@ -685,7 +764,15 @@ export function updateRoomCombat(
           position: options.rewardPosition ?? { x: 7, y: 4 },
         })
       : null;
-  return { damageTaken, roomCleared: true, chargesGained, loot, playerDead };
+  return {
+    damageTaken,
+    roomCleared: true,
+    chargesGained,
+    loot,
+    playerDead,
+    brokenGrassIds,
+    grassDrops,
+  };
 }
 
 /** Devuelve las cargas que corresponderían a una forma sin depender de la run. */

@@ -33,7 +33,6 @@ const VECTORS: Record<DungeonDirection, Position> = {
 export const REQUIRED_DEAD_END_SPECIALS = [
   'shop',
   'treasure',
-  'sacrifice',
   'arcade',
 ] as const;
 

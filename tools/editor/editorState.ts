@@ -31,6 +31,7 @@ export type EditorLayer =
   | 'wall'
   | 'rock'
   | 'pit'
+  | 'tallGrass'
   | 'enemy'
   | 'enemyRandom'
   | 'trap'
@@ -47,6 +48,7 @@ export const EDITOR_LAYERS: readonly { id: EditorLayer; label: string; group: st
   { id: 'wall', label: 'Muro', group: 'Suelo' },
   { id: 'rock', label: 'Roca', group: 'Obstáculos' },
   { id: 'pit', label: 'Hueco', group: 'Obstáculos' },
+  { id: 'tallGrass', label: 'Hierba alta', group: 'Obstáculos' },
   { id: 'enemy', label: 'Enemigo L1', group: 'Enemigos' },
   { id: 'enemyRandom', label: 'Enemigo aleatorio', group: 'Enemigos' },
   { id: 'trap', label: 'Trampa', group: 'Enemigos' },
@@ -64,10 +66,7 @@ export const ROOM_TYPES: readonly RoomType[] = [
   'shop',
   'secret',
   'superSecret',
-  'sacrifice',
   'arcade',
-  'trap',
-  'puzzle',
 ];
 
 /** Formas del editor, con etiquetas legibles y tamaños fijos compartidos. */
@@ -204,6 +203,8 @@ function makeEntity(layer: EditorLayer, x: number, y: number): RoomEntity | null
       return { id, kind: 'fixed', type: 'rock', variant: 'boulder', x, y };
     case 'pit':
       return { id, kind: 'fixed', type: 'pit', variant: 'hole', x, y };
+    case 'tallGrass':
+      return { id, kind: 'fixed', type: 'tallGrass', variant: 'leaves', x, y };
     case 'enemy':
       return { id, kind: 'fixed', type: 'enemy', variant: 'slime-l1', x, y };
     case 'enemyRandom': {
@@ -232,8 +233,9 @@ function makeEntity(layer: EditorLayer, x: number, y: number): RoomEntity | null
         type: 'reward',
         group: 'treasure-l1',
         options: [
-          { variant: 'potion', weight: 2 },
-          { variant: 'poke-ball', weight: 1 },
+          { variant: 'key', weight: 1 },
+          { variant: 'coin', weight: 1 },
+          { variant: 'bomb', weight: 1 },
         ],
         x,
         y,

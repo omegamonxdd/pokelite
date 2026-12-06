@@ -34,6 +34,7 @@ function entityGlyph(entity: RoomEntity): { text: string; color: string } {
   const glyphs: Record<string, string> = {
     rock: '●',
     pit: '○',
+    tallGrass: '❦',
     enemy: 'E',
     boss: 'B',
     trap: 'T',
@@ -46,6 +47,7 @@ function entityGlyph(entity: RoomEntity): { text: string; color: string } {
   const colors: Record<string, string> = {
     rock: '#c9c2b4',
     pit: '#050608',
+    tallGrass: '#8fc63f',
     enemy: '#ff7c85',
     boss: '#ff4f68',
     trap: '#ffb347',

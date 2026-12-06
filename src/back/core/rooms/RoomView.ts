@@ -500,6 +500,25 @@ export function breakRocks(view: RoomView, brokenIds: ReadonlySet<string>): stri
   return broken;
 }
 
+/**
+ * Aplica la hierba alta ya cortada de una sala. La celda vuelve a ser transitable
+ * y la vista deja de dibujar las hojas; el grid de la plantilla no cambia.
+ */
+export function breakTallGrass(view: RoomView, brokenIds: ReadonlySet<string>): string[] {
+  if (brokenIds.size === 0) {
+    return [];
+  }
+  const broken: string[] = [];
+  view.entities = view.entities.filter((entity) => {
+    if (entity.type !== 'tallGrass' || !brokenIds.has(entity.id)) {
+      return true;
+    }
+    broken.push(entity.id);
+    return false;
+  });
+  return broken;
+}
+
 /** Devuelve la puerta permitida situada en esa celda del borde. */
 export function doorAt(
   view: RoomView,

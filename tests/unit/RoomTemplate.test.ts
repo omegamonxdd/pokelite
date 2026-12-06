@@ -10,17 +10,13 @@ import large from '@content/rooms/large-2x2-01.json';
 import normal from '@content/rooms/normal-01.json';
 import normalTrapEntrada from '@content/rooms/normal-trap-pradera-01.json';
 import normalTrapSotobosque from '@content/rooms/normal-trap-sotobosque-01.json';
-import startEntrada from '@content/rooms/start-pradera-01.json';
-import startSotobosque from '@content/rooms/start-sotobosque-01.json';
-import trap from '@content/rooms/trap-01.json';
+import start from '@content/rooms/start-01.json';
 
 const normalTemplate = normal as unknown as RoomTemplate;
 const bossTemplate = boss as unknown as RoomTemplate;
 const bossSotobosqueTemplate = bossSotobosque as unknown as RoomTemplate;
-const trapTemplate = trap as unknown as RoomTemplate;
 const largeTemplate = large as unknown as RoomTemplate;
-const startEntradaTemplate = startEntrada as unknown as RoomTemplate;
-const startSotobosqueTemplate = startSotobosque as unknown as RoomTemplate;
+const startTemplate = start as unknown as RoomTemplate;
 const bombRewardEntradaTemplate = bombRewardEntrada as unknown as RoomTemplate;
 const bombRewardSotobosqueTemplate = bombRewardSotobosque as unknown as RoomTemplate;
 const normalTrapEntradaTemplate = normalTrapEntrada as unknown as RoomTemplate;
@@ -29,10 +25,8 @@ const templates = [
   normalTemplate,
   bossTemplate,
   bossSotobosqueTemplate,
-  trapTemplate,
   largeTemplate,
-  startEntradaTemplate,
-  startSotobosqueTemplate,
+  startTemplate,
   bombRewardEntradaTemplate,
   bombRewardSotobosqueTemplate,
   normalTrapEntradaTemplate,
@@ -46,19 +40,16 @@ function clone(template: RoomTemplate): RoomTemplate {
 describe('RoomTemplate', () => {
   it('las plantillas de ejemplo cumplen el contrato', () => {
     expect(validateRoomLibrary(templates)).toEqual({ ok: true, errors: [] });
-    expect(trap.lockDoors).toBe(false);
     expect(bossSotobosque.floor).toBe(2);
     expect(bossSotobosque.biome).toBe('cueva-pradera-sotobosque');
     expect(large.activeCharges).toBe(2);
     expect(large.doors.up.map((slot) => slot.index)).toEqual([7, 21]);
     expect(expandTemplate(largeTemplate, '2x2').doors.up).toHaveLength(2);
-    for (const start of [startEntradaTemplate, startSotobosqueTemplate]) {
-      expect(start.type).toBe('start');
-      expect(start.entities.map((entity) => entity.type)).toEqual(['playerSpawn']);
-      expect(start.lockDoors).toBe(false);
-      expect(start.activeCharges).toBe(0);
-    }
-    for (const room of [trapTemplate, normalTrapEntradaTemplate, normalTrapSotobosqueTemplate]) {
+    expect(startTemplate.type).toBe('start');
+    expect(startTemplate.entities.map((entity) => entity.type)).toEqual(['playerSpawn']);
+    expect(startTemplate.lockDoors).toBe(false);
+    expect(startTemplate.activeCharges).toBe(0);
+    for (const room of [normalTrapEntradaTemplate, normalTrapSotobosqueTemplate]) {
       expect(room.entities.some((entity) => entity.type === 'trap')).toBe(true);
       expect(room.lockDoors).toBe(false);
     }

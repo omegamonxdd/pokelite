@@ -48,7 +48,6 @@ export type SpecialRoomType =
   | 'boss'
   | 'shop'
   | 'treasure'
-  | 'sacrifice'
   | 'arcade'
   | 'secret'
   | 'superSecret';

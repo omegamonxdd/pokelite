@@ -78,6 +78,7 @@ import {
   templateWithResolvedEntities,
   worldToCell,
   breakRocks,
+  breakTallGrass,
   type RoomView,
 } from '@back/core/rooms/RoomView';
 import type { RoomConnectionRoute, RoomInstance } from '@back/core/rooms/RoomInstance';
@@ -441,8 +442,9 @@ export class GameScene extends Phaser.Scene {
       bombRewardSpawns(this.view.entities),
     );
     this.cachedRoomLoot = getRoomLoot(this.run, key);
-    // Las rocas rotas y el pedestal forman parte del progreso guardado.
+    // Las rocas rotas, la hierba cortada y el pedestal forman parte del progreso guardado.
     breakRocks(this.view, new Set(this.run.brokenRocks.get(key) ?? []));
+    breakTallGrass(this.view, new Set(this.run.brokenGrass.get(key) ?? []));
     this.ensurePedestal(key);
     this.pedestalArmed = false;
     this.clearNotice();
@@ -590,6 +592,38 @@ export class GameScene extends Phaser.Scene {
         graphics.fillEllipse(center.x, center.y, this.view.tileSize * 0.7, this.view.tileSize * 0.5);
         continue;
       }
+      if (entity.type === 'tallGrass') {
+        const t = this.view.tileSize;
+        graphics.fillStyle(0x000000, 0.2);
+        graphics.fillEllipse(center.x + 1, center.y + t * 0.28, t * 0.62, t * 0.18);
+        graphics.fillStyle(theme.grassDark, 1);
+        graphics.fillTriangle(
+          center.x - t * 0.34,
+          center.y + t * 0.3,
+          center.x - t * 0.2,
+          center.y - t * 0.22,
+          center.x - t * 0.04,
+          center.y + t * 0.3,
+        );
+        graphics.fillTriangle(
+          center.x + t * 0.08,
+          center.y + t * 0.3,
+          center.x + t * 0.24,
+          center.y - t * 0.16,
+          center.x + t * 0.38,
+          center.y + t * 0.3,
+        );
+        graphics.fillStyle(theme.grass, 1);
+        graphics.fillTriangle(
+          center.x - t * 0.14,
+          center.y + t * 0.3,
+          center.x + t * 0.02,
+          center.y - t * 0.34,
+          center.x + t * 0.18,
+          center.y + t * 0.3,
+        );
+        continue;
+      }
       if (entity.type === 'enemy' || entity.type === 'boss' || entity.type === 'trap') {
         continue;
       }
@@ -599,13 +633,8 @@ export class GameScene extends Phaser.Scene {
       ) {
         continue;
       }
-      if (entity.type === 'reward' && entity.variant === 'coin') {
-        graphics.fillStyle(0x000000, 0.3);
-        graphics.fillEllipse(center.x + 1, center.y + 5, 12, 4);
-        graphics.fillStyle(0xffd75e, 1);
-        graphics.fillCircle(center.x, center.y, 5);
-        graphics.fillStyle(0xb8860b, 1);
-        graphics.fillCircle(center.x, center.y, 2);
+      if (entity.type === 'reward') {
+        this.drawRewardEntity(graphics, center.x, center.y, entity.variant);
         continue;
       }
       const glyph =
@@ -634,6 +663,81 @@ export class GameScene extends Phaser.Scene {
     }
     this.drawDoors(graphics);
     this.drawFloorControlHints();
+  }
+
+  /**
+   * Recompensa ya resuelta en la plantilla. La variante concreta sustituye al
+   * antiguo signo de interrogación desde que la sala se carga.
+   */
+  private drawRewardEntity(
+    graphics: Phaser.GameObjects.Graphics,
+    x: number,
+    y: number,
+    variant: string,
+  ): void {
+    graphics.fillStyle(0x000000, 0.3);
+    graphics.fillEllipse(x + 1, y + 5, 12, 4);
+    switch (variant) {
+      case 'coin':
+        graphics.fillStyle(0xffd75e, 1);
+        graphics.fillCircle(x, y, 5);
+        graphics.fillStyle(0xb8860b, 1);
+        graphics.fillCircle(x, y, 2);
+        return;
+      case 'key':
+        graphics.fillStyle(0xc084fc, 1);
+        graphics.fillCircle(x - 3, y - 1, 3);
+        graphics.fillRect(x - 1, y - 2, 8, 2);
+        graphics.fillRect(x + 5, y, 2, 3);
+        graphics.fillRect(x + 2, y, 2, 2);
+        return;
+      case 'bomb':
+        graphics.fillStyle(0x3a3a46, 1);
+        graphics.fillCircle(x, y + 1, 5);
+        graphics.fillStyle(0xff9f43, 1);
+        graphics.fillRect(x + 2, y - 6, 2, 3);
+        graphics.fillCircle(x + 4, y - 7, 1);
+        return;
+      case 'potion':
+        graphics.fillStyle(0xf5f0e1, 1);
+        graphics.fillRect(x - 2, y - 7, 4, 3);
+        graphics.fillStyle(0xe05260, 1);
+        graphics.fillRect(x - 4, y - 4, 8, 7);
+        graphics.fillStyle(0xffb3bb, 1);
+        graphics.fillRect(x - 2, y - 3, 2, 3);
+        return;
+      case 'poke-ball':
+        graphics.fillStyle(0xf5f0e1, 1);
+        graphics.fillCircle(x, y, 5);
+        graphics.fillStyle(0xe05260, 1);
+        graphics.fillRect(x - 5, y - 5, 10, 5);
+        graphics.fillStyle(0x1b1b22, 1);
+        graphics.fillRect(x - 5, y, 10, 1);
+        graphics.fillCircle(x, y, 2);
+        graphics.fillStyle(0xf5f0e1, 1);
+        graphics.fillCircle(x, y, 1);
+        return;
+      case 'heart':
+      case 'soulHeart':
+        graphics.fillStyle(variant === 'heart' ? 0xe05260 : 0x6fb7ff, 1);
+        graphics.fillCircle(x - 3, y - 2, 3);
+        graphics.fillCircle(x + 3, y - 2, 3);
+        graphics.fillTriangle(x - 6, y - 1, x + 6, y - 1, x, y + 6);
+        return;
+      case 'card':
+        graphics.fillStyle(0x8be9fd, 1);
+        graphics.fillRect(x - 4, y - 6, 8, 12);
+        graphics.fillStyle(0x1b1b22, 1);
+        graphics.fillRect(x - 2, y - 3, 4, 1);
+        graphics.fillRect(x - 2, y, 4, 1);
+        return;
+      default:
+        drawPixelText(graphics, 'R', x, y - 7, {
+          scale: 2,
+          color: 0xffe066,
+          align: 'center',
+        });
+    }
   }
 
   /** Pedestal pixelado en el centro; sprite del objeto o círculo C1/C2 de reserva. */
@@ -1324,14 +1428,16 @@ export class GameScene extends Phaser.Scene {
     return opened;
   }
 
-  /** Reaplica las rocas ya rotas al reconstruir una vista. */
+  /** Reaplica rocas e hierba ya destruidas al reconstruir una vista. */
   private restoreViewRocks(position: number): void {
     const view = this.views[position];
     const room = this.floor.layout.rooms[position];
     if (!view || !room) {
       return;
     }
-    breakRocks(view, new Set(this.run.brokenRocks.get(roomKey(this.floorIndex, room.id)) ?? []));
+    const key = roomKey(this.floorIndex, room.id);
+    breakRocks(view, new Set(this.run.brokenRocks.get(key) ?? []));
+    breakTallGrass(view, new Set(this.run.brokenGrass.get(key) ?? []));
   }
 
   private useActive(): void {
@@ -1566,7 +1672,15 @@ export class GameScene extends Phaser.Scene {
       seed: this.seed,
       rewardPosition: rewardPoint,
       lootEnabled: this.instance.special !== 'boss',
+      tallGrass: this.view.entities
+        .filter((entity) => entity.type === 'tallGrass')
+        .map((entity) => ({ id: entity.id, x: entity.x, y: entity.y })),
     });
+    if (result.brokenGrassIds.length > 0) {
+      breakTallGrass(this.view, new Set(result.brokenGrassIds));
+      const drops = result.grassDrops.map((type) => LOOT_LABELS[type]).join('/');
+      this.showNotice('reward', drops.length > 0 ? ` · HIERBA: ${drops}` : ' · HIERBA CORTADA');
+    }
     if (result.roomCleared && this.instance.special === 'boss') {
       this.ensurePedestal(this.cachedRoomKey);
     }
@@ -1592,6 +1706,7 @@ export class GameScene extends Phaser.Scene {
       result.chargesGained > 0 ||
       result.damageTaken > 0 ||
       result.loot ||
+      result.brokenGrassIds.length > 0 ||
       bossHpAfter !== bossHpBefore
     ) {
       this.drawRoom();
