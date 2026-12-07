@@ -74,7 +74,19 @@ function fixture() {
   run.rooms.set(key, combat);
   run.loot.set(key, {
     key,
-    loot: [{ id: 's:loot-1', type: 'coin', x: 4, y: 4, collected: false }],
+    loot: [
+      { id: 's:loot-1', type: 'coin', x: 4, y: 4, collected: false },
+      {
+        id: 's:loot-2',
+        type: 'chest',
+        chestType: 'gimmighoul-gold',
+        opened: true,
+        itemId: '2',
+        x: 5,
+        y: 4,
+        collected: false,
+      },
+    ],
     lootRolled: true,
   });
   return { run, key };
@@ -177,6 +189,12 @@ describe('serializeRunState / deserializeRunState', () => {
     expect(restored!.run.rooms.get(key)?.projectiles).toEqual([]);
     expect(restored!.run.rooms.get(key)?.fireCooldown).toBe(0);
     expect(restored!.run.loot.get(key)?.lootRolled).toBe(true);
+    expect(restored!.run.loot.get(key)?.loot[1]).toMatchObject({
+      type: 'chest',
+      chestType: 'gimmighoul-gold',
+      opened: true,
+      itemId: '2',
+    });
     expect(restored!.run.items).toEqual(['1', '2']);
     expect(restored!.run.usedBossIds).toEqual(['wishiwashi', 'pidgeot']);
     expect(restored!.run.itemTaken.get(key)).toBe('1');

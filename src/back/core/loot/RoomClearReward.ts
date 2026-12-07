@@ -1,4 +1,5 @@
 import { healHealth, type HealthState } from '@back/core/health/PlayerHealth';
+import { pickChest } from '@back/core/loot/chestCatalog';
 import { SeededRng } from '@back/core/rng/SeededRng';
 
 export type LootType =
@@ -15,8 +16,14 @@ export type PickupType = Exclude<LootType, 'nothing'>;
 export interface LootPickup {
   id: string;
   type: PickupType;
-  /** Los cofres guardan un botín secundario elegido al generarse. */
+  /** Los cofres antiguos guardan un contenido directo; los nuevos usan `chestType`. */
   content?: PickupType;
+  /** Tipo de cofre (`content/chests/chests.json`). */
+  chestType?: string;
+  /** El cofre ya se abrió y no puede volver a abrirse. */
+  opened?: boolean;
+  /** Objeto del cofre que sigue visible sobre él, pendiente de recoger. */
+  itemId?: string;
   x: number;
   y: number;
   collected: boolean;
@@ -159,12 +166,17 @@ function rollRoomClearPickup(
   if (type === 'nothing') {
     return null;
   }
+  const chest = type === 'chest' ? pickChest(rng) : null;
+  // Si no hay catálogo de cofres, se conserva el contenido antiguo como respaldo.
   const content =
-    type === 'chest' ? rng.pick(['coin', 'bomb', 'key', 'heart', 'card'] as const) : undefined;
+    type === 'chest' && !chest
+      ? rng.pick(['coin', 'bomb', 'key', 'heart', 'card'] as const)
+      : undefined;
   return {
     id,
     type,
-    content,
+    ...(content ? { content } : {}),
+    ...(chest ? { chestType: chest.id } : {}),
     x: options.position.x,
     y: options.position.y,
     collected: false,
@@ -235,6 +247,9 @@ export function applyLootPickup(target: RewardTarget, pickup: LootPickup): LootA
   return { type, label: LOOT_LABELS[type] };
 }
 
+/** Radio de contacto con un cofre cerrado, en celdas. */
+export const CHEST_OPEN_RADIUS = 0.7;
+
 /** Recoge los pickups que toca el jugador (distancia en celdas). */
 export function collectLootAt(
   target: RewardTarget,
@@ -245,6 +260,11 @@ export function collectLootAt(
   const collected: LootApplication[] = [];
   for (const pickup of room.loot) {
     if (pickup.collected) {
+      continue;
+    }
+    // Los cofres se abren aparte para poder colocar su botín en el suelo o
+    // dejar el objeto sobre el cofre; nunca se aplican al tocarlos.
+    if (pickup.type === 'chest') {
       continue;
     }
     if (Math.hypot(pickup.x - player.x, pickup.y - player.y) > radius) {

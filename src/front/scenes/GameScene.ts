@@ -6,10 +6,13 @@ import { totalHealth } from '@back/core/health/PlayerHealth';
 import { applyItem } from '@back/core/items/applyItem';
 import { describeItemById, getItem } from '@back/core/items/itemCatalog';
 import { bossPedestalItem, itemRng, itemRngForEntity, pickPoolItem } from '@back/core/items/pickItem';
+import { chestRng, getChest, openChest, type ChestDropType } from '@back/core/loot/chestCatalog';
 import {
+  CHEST_OPEN_RADIUS,
   collectLootAt,
   LOOT_COLORS,
   LOOT_LABELS,
+  type LootPickup,
   type RoomLootState,
 } from '@back/core/loot/RoomClearReward';
 import {
@@ -201,6 +204,8 @@ export class GameScene extends Phaser.Scene {
   private seedOverride?: number;
   /** El pedestal no se recoge hasta que el jugador se ha alejado una vez. */
   private pedestalArmed = false;
+  /** Cofres ya abiertos cuyo objeto espera a que el jugador se aleje y vuelva. */
+  private chestItemArmed = new Set<string>();
 
   private roomLayer?: Phaser.GameObjects.Container;
   private dynamicLayer?: Phaser.GameObjects.Graphics;
@@ -447,6 +452,7 @@ export class GameScene extends Phaser.Scene {
     breakTallGrass(this.view, new Set(this.run.brokenGrass.get(key) ?? []));
     this.ensurePedestal(key);
     this.pedestalArmed = false;
+    this.chestItemArmed.clear();
     this.clearNotice();
     this.shotDirection = null;
 
@@ -702,6 +708,14 @@ export class GameScene extends Phaser.Scene {
       });
     }
 
+    for (const pickup of this.lootState().loot) {
+      if (pickup.type !== 'chest' || pickup.collected) {
+        continue;
+      }
+      const center = cellCenter(this.view, pickup);
+      this.drawChest(graphics, center.x, center.y, pickup);
+    }
+
     const pedestalId = this.pedestalItemId();
     if (pedestalId) {
       this.drawPedestal(graphics, pedestalId);
@@ -794,6 +808,66 @@ export class GameScene extends Phaser.Scene {
           align: 'center',
         });
     }
+  }
+
+  /**
+   * Cofre colocado por el botín de sala. Cerrado enseña la tapa; abierto deja
+   * ver el interior y, si tocó objeto, su icono queda flotando encima.
+   */
+  private drawChest(
+    graphics: Phaser.GameObjects.Graphics,
+    x: number,
+    y: number,
+    pickup: LootPickup,
+  ): void {
+    const definition = getChest(pickup.chestType);
+    const body = definition?.primaryColor ?? 0x8b5a2b;
+    const accent = definition?.accentColor ?? 0xffd75e;
+    const tile = this.view.tileSize;
+
+    graphics.fillStyle(0x000000, 0.35);
+    graphics.fillEllipse(x + 1, y + tile * 0.24, tile * 0.58, tile * 0.2);
+    graphics.fillStyle(body, 1);
+    graphics.fillRect(x - 9, y - 2, 18, 11);
+    graphics.fillStyle(0x7a4a1a, 1);
+    graphics.fillRect(x - 2, y + 1, 4, 8);
+
+    if (pickup.opened) {
+      // Interior oscuro y tapa inclinada hacia atrás.
+      graphics.fillStyle(0x2a1a10, 1);
+      graphics.fillRect(x - 8, y - 5, 16, 5);
+      graphics.fillStyle(accent, 1);
+      graphics.fillRect(x - 9, y - 13, 18, 5);
+      graphics.fillStyle(body, 1);
+      graphics.fillRect(x - 9, y - 9, 18, 2);
+    } else {
+      graphics.fillStyle(accent, 1);
+      graphics.fillRect(x - 9, y - 7, 18, 7);
+      graphics.fillStyle(0x7a4a1a, 1);
+      graphics.fillRect(x - 2, y - 7, 4, 16);
+      graphics.fillStyle(0xfff3b0, 1);
+      graphics.fillRect(x - 2, y - 3, 4, 5);
+    }
+
+    const itemId = pickup.itemId;
+    if (!itemId) {
+      return;
+    }
+    const icon = addItemIcon(this, itemId, x, y - 24, 20);
+    if (icon) {
+      this.roomLayer?.add(icon);
+      return;
+    }
+    const item = getItem(itemId);
+    graphics.fillStyle(item?.category === 2 ? 0x8be9fd : 0x8bff7a, 1);
+    graphics.fillCircle(x, y - 20, 5);
+    drawPixelText(graphics, item?.category === 2 ? 'C2' : 'C1', x, y - 23, {
+      font: 'counter',
+      scale: 1,
+      color: 0x101018,
+      outline: null,
+      align: 'center',
+    });
   }
 
   /** Pedestal pixelado en el centro; sprite del objeto o círculo C1/C2 de reserva. */
@@ -1018,12 +1092,17 @@ export class GameScene extends Phaser.Scene {
       if (pickup.collected) {
         continue;
       }
+      // Los cofres se dibujan en la capa de sala para poder mostrar su tapa
+      // abierta y el icono del objeto; el resto son círculos dinámicos.
+      if (pickup.type === 'chest') {
+        continue;
+      }
       const center = cellCenter(this.view, pickup);
       const color = LOOT_COLORS[pickup.type];
       graphics.fillStyle(0x000000, 0.35);
       graphics.fillEllipse(center.x + 1, center.y + 5, 14, 5);
       graphics.fillStyle(color, 1);
-      graphics.fillCircle(center.x, center.y, pickup.type === 'chest' ? 8 : 6);
+      graphics.fillCircle(center.x, center.y, 6);
       graphics.fillStyle(0x101018, 1);
       graphics.fillCircle(center.x, center.y, 2);
     }
@@ -1605,7 +1684,9 @@ export class GameScene extends Phaser.Scene {
     if (result.damageTaken > 0 || result.roomCleared) {
       this.saveRun();
     }
+    this.openChests();
     this.collectLoot();
+    this.collectChestItems();
     this.collectPedestal();
     this.collectPlacedPedestals();
     this.updateActiveCam(delta);
@@ -1638,6 +1719,153 @@ export class GameScene extends Phaser.Scene {
           this.mapRefreshes += 1;
         }
       }
+    }
+  }
+
+  /** Abre los cofres cerrados que el jugador toca y reparte su botín. */
+  private openChests(): void {
+    if (!this.player) {
+      return;
+    }
+    const room = this.lootState();
+    const here = this.playerCell();
+    for (const pickup of [...room.loot]) {
+      if (pickup.type !== 'chest' || pickup.opened || pickup.collected) {
+        continue;
+      }
+      if (Math.hypot(here.x - pickup.x, here.y - pickup.y) > CHEST_OPEN_RADIUS) {
+        continue;
+      }
+
+      let drops: ChestDropType[] = [];
+      let itemId: string | undefined;
+      const definition = getChest(pickup.chestType);
+      if (definition) {
+        const result = openChest(
+          definition,
+          this.run,
+          chestRng(this.seed, this.cachedRoomKey, pickup.id),
+          { unlockedIds: this.unlockedIds },
+        );
+        drops = result.drops;
+        itemId = result.itemId;
+      } else {
+        // Cofres guardados antes de existir el catálogo: respetan su contenido.
+        drops =
+          pickup.content && pickup.content !== 'chest' ? [pickup.content] : ['coin'];
+      }
+
+      pickup.opened = true;
+      if (itemId) {
+        pickup.itemId = itemId;
+        // Reserva el objeto para que otro pedestal o cofre no lo repita.
+        this.run.pedestals.set(`${this.cachedRoomKey}:chest:${pickup.id}`, itemId);
+      }
+
+      const cells = this.chestDropCells(pickup, drops.length);
+      drops.forEach((type, index) => {
+        const cell = cells[index] ?? { x: pickup.x, y: pickup.y };
+        room.loot.push({
+          id: `${pickup.id}:drop-${index}`,
+          type,
+          x: cell.x,
+          y: cell.y,
+          collected: false,
+        });
+      });
+
+      const item = itemId ? getItem(itemId) : null;
+      const label = item ? item.name.toUpperCase() : null;
+      this.showNotice(
+        'reward',
+        ` · COFRE: ${label ?? drops.map((type) => LOOT_LABELS[type]).join('/')}`,
+      );
+      this.drawRoom();
+      this.redrawDynamic();
+      this.updateHud();
+      this.saveRun();
+    }
+  }
+
+  /** Celdas libres alrededor del cofre donde caen sus pickups. */
+  private chestDropCells(chest: LootPickup, count: number): Point[] {
+    const room = this.lootState();
+    const candidates: Point[] = [];
+    for (let radius = 1; radius <= 2; radius += 1) {
+      for (let dy = -radius; dy <= radius; dy += 1) {
+        for (let dx = -radius; dx <= radius; dx += 1) {
+          if (Math.max(Math.abs(dx), Math.abs(dy)) !== radius) {
+            continue;
+          }
+          const x = chest.x + dx;
+          const y = chest.y + dy;
+          if (!isWalkable(this.view, x, y)) {
+            continue;
+          }
+          if (room.loot.some((pickup) => !pickup.collected && pickup.x === x && pickup.y === y)) {
+            continue;
+          }
+          candidates.push({ x, y });
+        }
+      }
+    }
+
+    const rng = chestRng(this.seed, this.cachedRoomKey, `${chest.id}:drops`);
+    const cells: Point[] = [];
+    for (let index = 0; index < count; index += 1) {
+      if (candidates.length === 0) {
+        cells.push({ x: chest.x, y: chest.y });
+        continue;
+      }
+      const chosen = rng.int(0, candidates.length - 1);
+      cells.push(candidates.splice(chosen, 1)[0]!);
+    }
+    return cells;
+  }
+
+  /** Recoge el objeto que quedó encima de un cofre abierto. */
+  private collectChestItems(): void {
+    if (!this.player) {
+      return;
+    }
+    const here = this.playerCell();
+    for (const pickup of this.lootState().loot) {
+      if (pickup.type !== 'chest' || !pickup.itemId) {
+        continue;
+      }
+      const distance = Math.hypot(here.x - pickup.x, here.y - pickup.y);
+      // Igual que el pedestal: si el cofre se abrió bajo el jugador, debe
+      // alejarse antes de poder llevarse el objeto.
+      if (!this.chestItemArmed.has(pickup.id)) {
+        if (distance > 1.5) {
+          this.chestItemArmed.add(pickup.id);
+        }
+        continue;
+      }
+      if (distance > 0.7) {
+        continue;
+      }
+
+      const itemId = pickup.itemId;
+      const result = applyItem(this.run, itemId);
+      if (!result.ok) {
+        continue;
+      }
+      this.run.items.push(itemId);
+      const pendingKey = `${this.cachedRoomKey}:chest:${pickup.id}`;
+      this.run.itemTaken.set(pendingKey, itemId);
+      this.run.pedestals.delete(pendingKey);
+      delete pickup.itemId;
+      this.run.score += 100;
+      const item = getItem(itemId);
+      const title = (item?.name ?? itemId).toUpperCase();
+      const detail = item?.description ?? describeItemById(itemId) ?? result.message;
+      this.showNotice('item', `${title}\n${detail}`);
+      this.drawRoom();
+      this.redrawDynamic();
+      this.updateHud();
+      this.saveRun();
+      return;
     }
   }
 

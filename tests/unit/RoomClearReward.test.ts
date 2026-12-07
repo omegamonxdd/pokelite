@@ -140,6 +140,38 @@ describe('RoomClearReward (Fase 9)', () => {
     expect(lootTarget.coins).toBe(coins + 1);
   });
 
+  it('el cofre de sala guarda el tipo del catálogo y no se recoge al tocarlo', () => {
+    const room = createRoomLoot('1:7');
+    const options = { seed: 0, luck: 10, hard: false, position: { x: 7, y: 4 } };
+    const pickup = grantRoomClearLoot(room, options);
+    // Con suerte 10 casi la mitad de las tiradas acaban en cofre; se busca una
+    // seed concreta para no depender de una secuencia fija del PRNG.
+    let chest = pickup?.type === 'chest' ? pickup : null;
+    for (let seed = 1; seed < 200 && !chest; seed += 1) {
+      const candidate = createRoomLoot('1:7');
+      const rolled = grantRoomClearLoot(candidate, { ...options, seed });
+      if (rolled?.type === 'chest') {
+        chest = rolled;
+      }
+    }
+    expect(chest?.chestType).toBe('gimmighoul-gold');
+
+    const lootTarget = target();
+    const coins = lootTarget.coins;
+    const lootRoom = createRoomLoot('1:7');
+    lootRoom.loot.push({
+      id: 'chest',
+      type: 'chest',
+      chestType: 'gimmighoul-gold',
+      x: 7,
+      y: 4,
+      collected: false,
+    });
+    expect(collectLootAt(lootTarget, lootRoom, { x: 7, y: 4 })).toEqual([]);
+    expect(lootRoom.loot[0]?.collected).toBe(false);
+    expect(lootTarget.coins).toBe(coins);
+  });
+
   it('el cofre entrega su contenido y el corazón cura medias vidas', () => {
     const lootTarget = target();
     const chest: LootPickup = {

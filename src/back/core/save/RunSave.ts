@@ -359,10 +359,15 @@ function restoreLootPickup(value: unknown): LootPickup | null {
     return null;
   }
   const content = pickupType(raw.content) ?? undefined;
+  const chestType = shortText(raw.chestType);
+  const itemId = shortText(raw.itemId);
   return {
     id: raw.id,
     type,
     ...(content ? { content } : {}),
+    ...(chestType ? { chestType } : {}),
+    ...(itemId ? { itemId } : {}),
+    ...(boolean(raw.opened, false) ? { opened: true } : {}),
     x: decimal(raw.x, 0, -1000, 1000),
     y: decimal(raw.y, 0, -1000, 1000),
     collected: boolean(raw.collected, false),
