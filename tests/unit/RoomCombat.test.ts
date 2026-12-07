@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  applyIncomingDamage,
   bombRewardSpawns,
   canExitRoom,
   chargesForShape,
@@ -322,9 +323,62 @@ describe('RoomCombat (Fase 6)', () => {
     expect(totalHealth(run.health)).toBe(6);
 
     combat.enemies[0]!.x = 1;
-    expect(updateRoomCombat(run, combat, { ...options, deltaMs: 100 }).damageTaken).toBe(2);
-    expect(totalHealth(run.health)).toBe(4);
+    expect(updateRoomCombat(run, combat, { ...options, deltaMs: 100 }).damageTaken).toBe(1);
+    expect(totalHealth(run.health)).toBe(5);
     expect(updateRoomCombat(run, combat, { ...options, deltaMs: 100 }).damageTaken).toBe(0);
+  });
+
+  it('el daño normal no usa el daño del JSON: cada golpe quita media vida', () => {
+    const run = createRunState();
+    const combat = combatWith([
+      { id: 's:boss-1', kind: 'boss', variant: 'wishiwashi', x: 1, y: 3 },
+    ]);
+    const result = updateRoomCombat(run, combat, {
+      deltaMs: 100,
+      player: { x: 1, y: 3 },
+      isWalkable: walkable,
+      chargeReward: 1,
+      seed,
+      floor: 1,
+    });
+    expect(result.damageTaken).toBe(1);
+    expect(totalHealth(run.health)).toBe(5);
+  });
+
+  it('en difícil el piso 7 sube el daño normal a un corazón', () => {
+    const cases = [
+      { hard: false, floor: 1, expected: 1 },
+      { hard: false, floor: 7, expected: 1 },
+      { hard: true, floor: 1, expected: 1 },
+      { hard: true, floor: 6, expected: 1 },
+      { hard: true, floor: 7, expected: 2 },
+      { hard: true, floor: 9, expected: 2 },
+    ];
+    for (const { hard, floor, expected } of cases) {
+      const run = createRunState({ hard });
+      const combat = combatWith([{ ...slime, x: 1, y: 3 }]);
+      const result = updateRoomCombat(run, combat, {
+        deltaMs: 100,
+        player: { x: 1, y: 3 },
+        isWalkable: walkable,
+        chargeReward: 1,
+        seed,
+        floor,
+      });
+      expect(result.damageTaken).toBe(expected);
+    }
+  });
+
+  it('el daño especial usa su propia cantidad e ignora dificultad y piso', () => {
+    const run = createRunState({ hard: true });
+    const combat = combatWith([slime]);
+    const result = applyIncomingDamage(run, combat, { kind: 'special', halves: 3 }, 7);
+    expect(result).toEqual({ damage: 3, dead: false });
+    expect(totalHealth(run.health)).toBe(3);
+
+    run.invulnerableMs = 0;
+    const ignored = applyIncomingDamage(run, combat, { kind: 'special', halves: -5 }, 7);
+    expect(ignored.damage).toBe(0);
   });
 
   it('despejar la sala abre puertas y entrega cargas una sola vez', () => {
@@ -421,7 +475,7 @@ describe('RoomCombat (Fase 7)', () => {
       seed,
     });
     expect(trapResult.chargesGained).toBe(0);
-    expect(trapResult.damageTaken).toBe(2);
+    expect(trapResult.damageTaken).toBe(1);
     expect(trapOnly.enemies[0]!.alive).toBe(true);
 
     const mixed = combatWith([{ ...slime, variant: 'bug-l1', x: 2.2, y: 3 }, trap]);

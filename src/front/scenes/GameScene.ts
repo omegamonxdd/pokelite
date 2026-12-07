@@ -2002,6 +2002,7 @@ export class GameScene extends Phaser.Scene {
       isWalkable: (x, y) => this.isCombatWalkable(x, y),
       chargeReward: this.instance.activeCharges,
       seed: this.seed,
+      floor: this.floorIndex,
       rewardPosition: rewardPoint,
       lootEnabled: this.instance.special !== 'boss',
       tallGrass: this.view.entities

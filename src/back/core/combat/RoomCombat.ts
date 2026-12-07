@@ -11,6 +11,11 @@ import {
   type HealthState,
 } from '@back/core/health/PlayerHealth';
 import {
+  incomingDamageHalves,
+  NORMAL_DAMAGE,
+  type IncomingDamageSource,
+} from '@back/core/health/IncomingDamage';
+import {
   damageToProjectileDamage,
   finiteStat,
   rangeToProjectileLife,
@@ -172,6 +177,8 @@ export interface CombatUpdateOptions {
   chargeReward: number;
   /** Seed de la run: hace reproducible el botín de cada sala. */
   seed: number;
+  /** Piso actual; decide el daño normal en difícil desde el piso 7. */
+  floor?: number;
   rewardPosition?: Point;
   /** Las salas de jefe entregan solo el pedestal, no botín genérico. */
   lootEnabled?: boolean;
@@ -562,11 +569,13 @@ function damageAllEnemies(combat: RoomCombat, amount: number): number {
   return hit;
 }
 
-function damagePlayer(
+export function applyIncomingDamage(
   run: RunState,
   combat: RoomCombat,
-  amount: number,
+  source: IncomingDamageSource,
+  floor = 1,
 ): { damage: number; dead: boolean } {
+  const amount = incomingDamageHalves(source, { hard: run.hard, floor });
   if (run.invulnerableMs > 0 || amount <= 0) {
     return { damage: 0, dead: totalHealth(run.health) === 0 };
   }
@@ -682,7 +691,7 @@ export function updateRoomCombat(
     moveEnemy(enemy, options.player, seconds, options.isWalkable);
     const distance = Math.hypot(enemy.x - options.player.x, enemy.y - options.player.y);
     if (distance < enemy.radius + PLAYER_RADIUS) {
-      const hit = damagePlayer(run, combat, enemy.damage * HEALTH_HALVES_PER_DAMAGE);
+      const hit = applyIncomingDamage(run, combat, NORMAL_DAMAGE, options.floor ?? 1);
       damageTaken += hit.damage;
       playerDead ||= hit.dead;
     }

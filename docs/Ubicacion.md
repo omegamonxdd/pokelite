@@ -17,7 +17,7 @@ Guía para localizar el código de cada sistema. No explica mecánicas: solo ind
 | Cambiar la generación de piso | `src/back/core/dungeon/DungeonLayoutGenerator.ts`, `src/back/core/dungeon/FloorGenerator.ts`, `src/back/core/dungeon/types.ts` |
 | Tocar el editor de salas | `tools/editor/editorState.ts`, `tools/editor/main.ts`, `tools/editor/editor.css`, `editor.html`, `vite.config.ts` |
 | Cambiar el combate | `src/back/core/combat/RoomCombat.ts`, `src/back/core/combat/bombExplosion.ts` |
-| Cambiar la vida | `src/back/core/health/PlayerHealth.ts` |
+| Cambiar la vida | `src/back/core/health/PlayerHealth.ts`, `src/back/core/health/IncomingDamage.ts` |
 | Cambiar la semilla o el RNG | `src/back/core/rng/SeededRng.ts`, `src/back/core/save/RunSave.ts` |
 | Tocar el minimapa | `src/back/core/minimap/minimap.ts`, `src/front/scenes/MapScene.ts` |
 | Tocar la cámara | `src/back/core/camera/ActiveCam.ts`, `src/front/scenes/GameScene.ts` |
