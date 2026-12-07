@@ -5,7 +5,7 @@ import { explodeBomb, secretCellKey } from '@back/core/combat/bombExplosion';
 import { totalHealth } from '@back/core/health/PlayerHealth';
 import { applyItem } from '@back/core/items/applyItem';
 import { describeItemById, getItem } from '@back/core/items/itemCatalog';
-import { bossPedestalItem, itemRng, pickPoolItem } from '@back/core/items/pickItem';
+import { bossPedestalItem, itemRng, itemRngForEntity, pickPoolItem } from '@back/core/items/pickItem';
 import {
   collectLootAt,
   LOOT_COLORS,
@@ -474,34 +474,74 @@ export class GameScene extends Phaser.Scene {
   /** Genera el pedestal con RNG derivado de la sala, solo una vez. */
   private ensurePedestal(key: string): void {
     const special = this.instance.special;
-    if (special !== 'treasure' && special !== 'boss') {
-      return;
+    if (
+      (special === 'treasure' || special === 'boss') &&
+      !this.run.itemTaken.has(key) &&
+      !this.run.pedestals.has(key)
+    ) {
+      const roomId = this.floor.layout.rooms[this.currentRoom]!.id;
+      const item =
+        special === 'boss'
+          ? bossPedestalItem(
+              this.run,
+              key,
+              this.seed,
+              this.floorIndex,
+              roomId,
+              this.combat.cleared,
+              this.unlockedIds,
+            )
+          : pickPoolItem(
+              'treasure',
+              this.run,
+              itemRng(this.seed, this.floorIndex, roomId),
+              undefined,
+              this.unlockedIds,
+            );
+      if (item) {
+        this.run.pedestals.set(key, item.id);
+      }
     }
-    if (this.run.itemTaken.has(key) || this.run.pedestals.has(key)) {
-      return;
+
+    // Pedestales colocados desde el editor: cada entidad elige un objeto con
+    // una seed propia y respeta la regla de no repetir objetos en la run.
+    for (const entity of this.view.entities) {
+      if (!this.isPlacedPedestal(entity)) {
+        continue;
+      }
+      const pedestalKey = `${key}:${entity.sourceId}`;
+      if (this.run.itemTaken.has(pedestalKey) || this.run.pedestals.has(pedestalKey)) {
+        continue;
+      }
+      const roomId = this.floor.layout.rooms[this.currentRoom]!.id;
+      const item = pickPoolItem(
+        'treasure',
+        this.run,
+        itemRngForEntity(this.seed, this.floorIndex, roomId, entity.sourceId),
+        undefined,
+        this.unlockedIds,
+      );
+      if (item) {
+        this.run.pedestals.set(pedestalKey, item.id);
+      }
     }
-    const roomId = this.floor.layout.rooms[this.currentRoom]!.id;
-    const item =
-      special === 'boss'
-        ? bossPedestalItem(
-            this.run,
-            key,
-            this.seed,
-            this.floorIndex,
-            roomId,
-            this.combat.cleared,
-            this.unlockedIds,
-          )
-        : pickPoolItem(
-            'treasure',
-            this.run,
-            itemRng(this.seed, this.floorIndex, roomId),
-            undefined,
-            this.unlockedIds,
-          );
-    if (item) {
-      this.run.pedestals.set(key, item.id);
-    }
+  }
+
+  /** Objeto ya generado para un pedestal colocado en la sala, si sigue pendiente. */
+  private placedPedestalItem(entity: { sourceId: string }): string | undefined {
+    const key = roomKey(this.floorIndex, this.floor.layout.rooms[this.currentRoom]!.id);
+    return this.run.pedestals.get(`${key}:${entity.sourceId}`);
+  }
+
+  /**
+   * Un pedestal puede venir como tipo propio o como marcador aleatorio de
+   * recompensa que resolvió a la variante `itemPedestal`.
+   */
+  private isPlacedPedestal(entity: { type: string; variant: string }): boolean {
+    return (
+      entity.type === 'itemPedestal' ||
+      (entity.type === 'reward' && entity.variant === 'itemPedestal')
+    );
   }
 
   private pedestalItemId(): string | undefined {
@@ -634,6 +674,13 @@ export class GameScene extends Phaser.Scene {
       ) {
         continue;
       }
+      if (this.isPlacedPedestal(entity)) {
+        const itemId = this.placedPedestalItem(entity);
+        if (itemId) {
+          this.drawPedestalAt(graphics, itemId, entity);
+        }
+        continue;
+      }
       if (entity.type === 'reward') {
         this.drawRewardEntity(graphics, center.x, center.y, entity.variant);
         continue;
@@ -732,6 +779,14 @@ export class GameScene extends Phaser.Scene {
         graphics.fillRect(x - 2, y - 3, 4, 1);
         graphics.fillRect(x - 2, y, 4, 1);
         return;
+      case 'chest':
+        graphics.fillStyle(0x8b5a2b, 1);
+        graphics.fillRect(x - 6, y - 3, 12, 8);
+        graphics.fillStyle(0xff9f43, 1);
+        graphics.fillRect(x - 6, y - 6, 12, 4);
+        graphics.fillStyle(0xffd75e, 1);
+        graphics.fillRect(x - 1, y - 3, 2, 4);
+        return;
       default:
         drawPixelText(graphics, 'R', x, y - 7, {
           scale: 2,
@@ -743,11 +798,19 @@ export class GameScene extends Phaser.Scene {
 
   /** Pedestal pixelado en el centro; sprite del objeto o círculo C1/C2 de reserva. */
   private drawPedestal(graphics: Phaser.GameObjects.Graphics, itemId: string): void {
+    this.drawPedestalAt(graphics, itemId, this.pedestalCell());
+  }
+
+  private drawPedestalAt(
+    graphics: Phaser.GameObjects.Graphics,
+    itemId: string,
+    cell: Point,
+  ): void {
     const item = getItem(itemId);
     if (!item) {
       return;
     }
-    const center = cellCenter(this.view, this.pedestalCell());
+    const center = cellCenter(this.view, cell);
     const color = item.category === 1 ? 0x8bff7a : 0x8be9fd;
     graphics.fillStyle(0x000000, 0.35);
     graphics.fillEllipse(center.x + 1, center.y + 9, 22, 7);
@@ -1544,6 +1607,7 @@ export class GameScene extends Phaser.Scene {
     }
     this.collectLoot();
     this.collectPedestal();
+    this.collectPlacedPedestals();
     this.updateActiveCam(delta);
     this.checkStairs();
     if (this.runOver) {
@@ -1625,6 +1689,45 @@ export class GameScene extends Phaser.Scene {
     this.redrawDynamic();
     this.updateHud();
     this.saveRun();
+  }
+
+  /** Recoge un pedestal colocado desde el editor al pasar por encima. */
+  private collectPlacedPedestals(): void {
+    if (!this.player) {
+      return;
+    }
+    const key = roomKey(this.floorIndex, this.floor.layout.rooms[this.currentRoom]!.id);
+    const here = this.playerCell();
+    for (const entity of this.view.entities) {
+      if (!this.isPlacedPedestal(entity)) {
+        continue;
+      }
+      const pedestalKey = `${key}:${entity.sourceId}`;
+      const itemId = this.run.pedestals.get(pedestalKey);
+      if (!itemId) {
+        continue;
+      }
+      if (Math.hypot(here.x - entity.x, here.y - entity.y) > 0.7) {
+        continue;
+      }
+      const result = applyItem(this.run, itemId);
+      if (!result.ok) {
+        continue;
+      }
+      this.run.itemTaken.set(pedestalKey, itemId);
+      this.run.items.push(itemId);
+      this.run.pedestals.delete(pedestalKey);
+      this.run.score += 100;
+      const item = getItem(itemId);
+      const title = (item?.name ?? itemId).toUpperCase();
+      const detail = item?.description ?? describeItemById(itemId) ?? result.message;
+      this.showNotice('item', `${title}\n${detail}`);
+      this.drawRoom();
+      this.redrawDynamic();
+      this.updateHud();
+      this.saveRun();
+      return;
+    }
   }
 
   /** Desplaza la cámara hacia el último disparo solo en salas grandes y si está activada. */

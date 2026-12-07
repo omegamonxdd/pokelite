@@ -7,6 +7,9 @@ import {
   commit,
   createBlankRoomTemplate,
   createEditorState,
+  EDITOR_ENEMIES,
+  EDITOR_LAYERS,
+  EDITOR_REWARD_VARIANTS,
   eraseCell,
   exportTemplate,
   importTemplate,
@@ -90,25 +93,63 @@ function doorTemplate(): RoomTemplate {
 }
 
 describe('RoomEditor (Fase 3)', () => {
-  it('pinta suelo, muros y entidades con marcadores aleatorios', () => {
+  it('pinta suelo y entidades con la variante seleccionada', () => {
     let editor = state();
-    editor = { ...editor, layer: 'wall' };
-    editor = paintCell(editor, 2, 2);
-    expect(editor.template.grid[2]?.[2]).toBe('#');
-
-    editor = { ...editor, layer: 'enemyRandom' };
+    editor = { ...editor, layer: 'enemy:slime-l2' };
     editor = paintCell(editor, 3, 2);
-    const marker = editor.template.entities.find((entity) => entity.x === 3 && entity.y === 2);
-    expect(marker?.kind).toBe('random');
-    expect(marker?.type).toBe('enemy');
+    const enemy = editor.template.entities.find((entity) => entity.x === 3 && entity.y === 2);
+    expect(enemy).toMatchObject({ kind: 'fixed', type: 'enemy', variant: 'slime-l2' });
     expect(editor.template.grid[2]?.[3]).toBe('.');
-    // Pintar un muro en el interior ya no es válido: usa la capa de rocas.
-    expect(validateCurrent(editor).errors.map((error) => error.code)).toContain('internal-wall');
+
+    editor = { ...editor, layer: 'reward:heart' };
+    editor = paintCell(editor, 2, 2);
+    const heart = editor.template.entities.find((entity) => entity.x === 2 && entity.y === 2);
+    expect(heart).toMatchObject({ kind: 'fixed', type: 'reward', variant: 'heart' });
+  });
+
+  it('el catálogo de enemigos incluye todas las variantes actuales', () => {
+    const enemyLayers = EDITOR_LAYERS.filter((layer) => layer.group === 'Enemigos').map(
+      (layer) => layer.id,
+    );
+    expect(enemyLayers).toEqual(
+      EDITOR_ENEMIES.map((enemy) => `enemy:${enemy.id}`),
+    );
+  });
+
+  it('el catálogo de objetos ofrece cada entidad y el aleatorio completo', () => {
+    const objectLayers = EDITOR_LAYERS.filter((layer) => layer.group === 'Objetos').map(
+      (layer) => layer.id,
+    );
+    for (const reward of EDITOR_REWARD_VARIANTS) {
+      expect(objectLayers).toContain(`reward:${reward.id}`);
+    }
+    expect(objectLayers).toContain('itemPedestal');
+    expect(objectLayers).toContain('reward:random');
+
+    let editor = createEditorState(doorTemplate());
+    editor = { ...editor, layer: 'itemPedestal' };
+    editor = paintCell(editor, 1, 1);
+    const pedestal = editor.template.entities.find((entity) => entity.x === 1 && entity.y === 1);
+    expect(pedestal).toMatchObject({ kind: 'fixed', type: 'itemPedestal', variant: 'random' });
+
+    editor = { ...editor, layer: 'reward:random' };
+    editor = paintCell(editor, 2, 2);
+    const marker = editor.template.entities.find((entity) => entity.kind === 'random');
+    expect(marker).toMatchObject({ kind: 'random', type: 'reward' });
+    if (marker?.kind !== 'random') {
+      throw new Error('Falta el marcador aleatorio');
+    }
+    expect(marker.options.map((option) => option.variant)).toEqual([
+      ...EDITOR_REWARD_VARIANTS.map((reward) => reward.id),
+      'itemPedestal',
+    ]);
+    expect(marker.options.every((option) => option.weight > 0)).toBe(true);
+    expect(validateCurrent(editor).ok).toBe(true);
   });
 
   it('el borrador quita entidades pero conserva el suelo', () => {
     let editor = state();
-    editor = { ...editor, layer: 'rewardRandom' };
+    editor = { ...editor, layer: 'reward:random' };
     editor = paintCell(editor, 2, 2);
     expect(editor.template.entities).toHaveLength(1);
 
@@ -145,14 +186,29 @@ describe('RoomEditor (Fase 3)', () => {
     expect(editor.template.entities[0]).toMatchObject({ x: 3, y: 3 });
   });
 
-  it('refleja también el suelo y los muros', () => {
-    let editor = state();
-    editor = { ...editor, layer: 'wall' };
-    editor = paintCell(editor, 1, 1);
-    expect(editor.template.grid[1]).toBe('##..#');
-
-    editor = mirrorSelection(editor, 'h');
-    expect(editor.template.grid[1]).toBe('#..##');
+  it('la capa suelo convierte un muro interior en suelo', () => {
+    let editor = createEditorState(doorTemplate());
+    editor = {
+      ...editor,
+      template: {
+        ...editor.template,
+        grid: [
+          '###############',
+          '#.#...........#',
+          '#.............#',
+          '#.............#',
+          '#.............#',
+          '#.............#',
+          '#.............#',
+          '#.............#',
+          '###############',
+        ],
+      },
+    };
+    editor = { ...editor, layer: 'floor' };
+    editor = paintCell(editor, 2, 1);
+    expect(editor.template.grid[1]).toBe('#.............#');
+    expect(validateCurrent(editor).ok).toBe(true);
   });
 
   it('refleja toda la sala cuando no hay selección', () => {

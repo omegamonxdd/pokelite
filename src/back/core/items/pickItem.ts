@@ -27,6 +27,28 @@ export function itemRng(seed: number, floor: number, roomId: number): ItemRng {
   return new SeededRng(itemSeed(seed, floor, roomId));
 }
 
+function hashText(value: string): number {
+  let hash = 2166136261;
+  for (let index = 0; index < value.length; index += 1) {
+    hash ^= value.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  return hash >>> 0;
+}
+
+/**
+ * RNG derivado de la sala y de la entidad concreta. Se usa para que dos
+ * pedestales colocados en la misma sala no reciban siempre el mismo objeto.
+ */
+export function itemRngForEntity(
+  seed: number,
+  floor: number,
+  roomId: number,
+  entityId: string,
+): ItemRng {
+  return new SeededRng((itemSeed(seed, floor, roomId) ^ hashText(entityId)) >>> 0);
+}
+
 /** Estado mínimo de la run para saber qué objetos ya aparecieron. */
 export interface ItemRunState {
   /** Objetos ya aplicados al jugador. */

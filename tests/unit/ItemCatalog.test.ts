@@ -13,6 +13,7 @@ import {
   appearedItemIds,
   bossPedestalItem,
   itemRng,
+  itemRngForEntity,
   pickBossItem,
   pickItem,
   pickPoolItem,
@@ -188,6 +189,17 @@ describe('pools, calidad y desbloqueos', () => {
     const second = pickItem('treasure', itemRng(12345, 1, 7));
     expect(first?.id).toBe(second?.id);
     expect(getItem(first!.id)).not.toBeNull();
+  });
+
+  it('cada pedestal colocado deriva su propia seed de la entidad', () => {
+    const firstDraw = (entityId: string): number =>
+      itemRngForEntity(12345, 1, 7, entityId).next();
+    const roomFirstDraw = itemRng(12345, 1, 7).next();
+
+    expect(firstDraw('itemPedestal-1-1')).toBe(firstDraw('itemPedestal-1-1'));
+    expect(firstDraw('itemPedestal-1-1')).not.toBe(roomFirstDraw);
+    expect(firstDraw('itemPedestal-2-2')).not.toBe(roomFirstDraw);
+    expect(firstDraw('itemPedestal-1-1')).not.toBe(firstDraw('itemPedestal-2-2'));
   });
 
   it('filtra por pool, calidad y unlock', () => {

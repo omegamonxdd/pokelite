@@ -25,11 +25,24 @@ const TEXT_STYLE: Phaser.Types.GameObjects.Text.TextStyle = {
   strokeThickness: 3,
 };
 
+const REWARD_GLYPHS: Record<string, { text: string; color: string }> = {
+  heart: { text: '♥', color: '#e05260' },
+  soulHeart: { text: '♥', color: '#6fb7ff' },
+  coin: { text: 'o', color: '#ffd75e' },
+  bomb: { text: 'b', color: '#9aa5b1' },
+  key: { text: 'k', color: '#c084fc' },
+  chest: { text: '▣', color: '#ff9f43' },
+  card: { text: '▤', color: '#8be9fd' },
+};
+
 function entityGlyph(entity: RoomEntity): { text: string; color: string } {
   if (entity.kind === 'random') {
     return entity.type === 'reward'
       ? { text: '¿', color: '#f5d0fe' }
       : { text: '?', color: '#e879f9' };
+  }
+  if (entity.type === 'reward') {
+    return REWARD_GLYPHS[entity.variant] ?? { text: 'R', color: '#ffe066' };
   }
   const glyphs: Record<string, string> = {
     rock: '●',
@@ -40,6 +53,7 @@ function entityGlyph(entity: RoomEntity): { text: string; color: string } {
     trap: 'T',
     reward: 'R',
     bombReward: 'C',
+    itemPedestal: 'A',
     activeItem: 'A',
     playerSpawn: 'P',
     decoration: '·',
@@ -53,6 +67,7 @@ function entityGlyph(entity: RoomEntity): { text: string; color: string } {
     trap: '#ffb347',
     reward: '#ffe066',
     bombReward: '#ff9f43',
+    itemPedestal: '#8be9fd',
     activeItem: '#8be9fd',
     playerSpawn: '#7fe0a3',
   };

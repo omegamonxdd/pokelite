@@ -61,7 +61,7 @@ La forma `L` recorta su cuadrante inferior derecho; es el único muro interior p
 
 `RoomLibrary.query` excluye las plantillas `start` de la selección aleatoria salvo que se pida explícitamente ese tipo, así que la sala inicial no sale por sorteo. Todos los pisos usan la misma plantilla `content/rooms/start-01.json`; el color por piso queda pendiente de aplicar desde el tema.
 
-Las recompensas `random` se resuelven con la seed de la sala al instanciarla, así que la vista muestra ya la variante concreta (llave, moneda o bomba) en lugar de un signo de interrogación.
+Las recompensas `random` se resuelven con la seed de la sala al instanciarla, así que la vista muestra ya la variante concreta (corazón, moneda, bomba, llave, cofre, carta o pedestal) en lugar de un signo de interrogación. El marcador aleatorio del editor usa el grupo `object` y sortea entre todas las variantes del catálogo de objetos, incluido el pedestal.
 
 ## Pools por pareja de pisos
 
@@ -86,6 +86,9 @@ El editor es una página de Vite independiente del juego. Se abre en `/editor.ht
 
 - `tools/editor/editorState.ts` concentra el estado, undo/redo, importación y `exportTemplate`.
 - `tools/editor/main.ts` dibuja la interfaz, pinta grid, puertas y entidades, y conecta guardado y playtest.
+- La paleta se agrupa en Suelo, Obstáculos, Trampas, Enemigos, Objetos y Aparición. La lista de enemigos se genera desde `content/enemies/enemies.json`; no hay capas de Muro ni Hueco: los muros solo existen en el borde y los obstáculos internos se pintan con roca, hierba alta o trampas. Una sala importada que ya tenga `pit` sigue cargando, pero esa capa ya no se ofrece.
+- Objetos incluye corazón rojo, corazón azul, moneda, bomba, llave, cofre, carta, pedestal de objeto y un marcador aleatorio que sortea entre todos ellos (incluido el propio pedestal) al cargar la sala.
+- Los pedestales colocados resuelven su objeto con una seed derivada de la sala y del id de la entidad, respetan la regla de no repetición por run y se recogen al pasar por encima.
 - El editor arranca con una identidad nueva (`sala-…`) para no sobrescribir `normal-01.json`; para editar una sala existente se usa `Importar JSON`. `Nueva sala` parte de un grid vacío con puertas canónicas.
 - `Guardar en content/rooms` envía `POST /__room-editor/save`; el endpoint está en `vite.config.ts`, escribe en `content/rooms/<archivo>.json` y rechaza ids repetidos. El nombre se normaliza a minúsculas y guiones. Solo existe en desarrollo y no se publica en `dist/`.
 - También se puede importar o exportar JSON y descargar el archivo localmente.

@@ -11,6 +11,7 @@ import {
   seedCanonicalDoors,
   slotIdentity,
 } from '@back/core/rooms/doorSlots';
+import enemyData from '@content/enemies/enemies.json';
 import { FLOOR_COUNT } from '@back/core/dungeon/types';
 import { validateRoomTemplate } from '@back/core/rooms/validateRoomTemplate';
 import {
@@ -28,33 +29,62 @@ export { FLOOR_COUNT, ROOM_BIOMES };
 
 export type EditorLayer =
   | 'floor'
-  | 'wall'
   | 'rock'
-  | 'pit'
   | 'tallGrass'
-  | 'enemy'
-  | 'enemyRandom'
   | 'trap'
-  | 'reward'
-  | 'rewardRandom'
   | 'bombReward'
-  | 'spawn';
+  | 'itemPedestal'
+  | 'spawn'
+  | `enemy:${string}`
+  | `reward:${string}`;
 
 export type EditorTool = 'brush' | 'eraser' | 'select';
 export type MirrorAxis = 'h' | 'v';
 
-export const EDITOR_LAYERS: readonly { id: EditorLayer; label: string; group: string }[] = [
+/** Entradas del catálogo de enemigos; el editor ofrece una capa por variante. */
+export const EDITOR_ENEMIES: readonly { id: string; name: string }[] = (
+  enemyData as { id: string; name: string }[]
+).map(({ id, name }) => ({ id, name }));
+
+/** Entidades de botín que se pueden colocar como variante fija de `reward`. */
+export const EDITOR_REWARD_VARIANTS: readonly { id: string; label: string }[] = [
+  { id: 'heart', label: 'Corazón' },
+  { id: 'soulHeart', label: 'Corazón azul' },
+  { id: 'coin', label: 'Moneda' },
+  { id: 'bomb', label: 'Bomba' },
+  { id: 'key', label: 'Llave' },
+  { id: 'chest', label: 'Cofre' },
+  { id: 'card', label: 'Carta' },
+];
+
+export interface EditorLayerOption {
+  id: EditorLayer;
+  label: string;
+  group: string;
+}
+
+export const EDITOR_LAYERS: readonly EditorLayerOption[] = [
   { id: 'floor', label: 'Suelo', group: 'Suelo' },
-  { id: 'wall', label: 'Muro', group: 'Suelo' },
   { id: 'rock', label: 'Roca', group: 'Obstáculos' },
-  { id: 'pit', label: 'Hueco', group: 'Obstáculos' },
   { id: 'tallGrass', label: 'Hierba alta', group: 'Obstáculos' },
-  { id: 'enemy', label: 'Enemigo L1', group: 'Enemigos' },
-  { id: 'enemyRandom', label: 'Enemigo aleatorio', group: 'Enemigos' },
-  { id: 'trap', label: 'Trampa', group: 'Enemigos' },
-  { id: 'reward', label: 'Recompensa', group: 'Recompensas' },
-  { id: 'rewardRandom', label: 'Recompensa aleatoria', group: 'Recompensas' },
-  { id: 'bombReward', label: 'Recompensa con bomba', group: 'Recompensas' },
+  { id: 'trap', label: 'Trampa', group: 'Trampas' },
+  ...EDITOR_ENEMIES.map(
+    (enemy): EditorLayerOption => ({
+      id: `enemy:${enemy.id}`,
+      label: enemy.name,
+      group: 'Enemigos',
+    }),
+  ),
+  ...EDITOR_REWARD_VARIANTS.map(
+    (reward): EditorLayerOption => ({
+      id: `reward:${reward.id}`,
+      label: reward.label,
+      group: 'Objetos',
+    }),
+  ),
+  { id: 'itemPedestal', label: 'Pedestal de objeto', group: 'Objetos' },
+  { id: 'reward:random', label: 'Objeto aleatorio', group: 'Objetos' },
+  { id: 'bombReward', label: 'Recompensa con bomba', group: 'Objetos' },
   { id: 'spawn', label: 'Aparición', group: 'Aparición' },
 ];
 
@@ -194,59 +224,52 @@ function setGridCell(template: RoomTemplate, x: number, y: number, value: '#' | 
 }
 
 function makeEntity(layer: EditorLayer, x: number, y: number): RoomEntity | null {
-  const id = `${layer}-${x}-${y}`;
-  switch (layer) {
-    case 'floor':
-    case 'wall':
-      return null;
-    case 'rock':
-      return { id, kind: 'fixed', type: 'rock', variant: 'boulder', x, y };
-    case 'pit':
-      return { id, kind: 'fixed', type: 'pit', variant: 'hole', x, y };
-    case 'tallGrass':
-      return { id, kind: 'fixed', type: 'tallGrass', variant: 'leaves', x, y };
-    case 'enemy':
-      return { id, kind: 'fixed', type: 'enemy', variant: 'slime-l1', x, y };
-    case 'enemyRandom': {
-      const random: RandomRoomEntity = {
-        id,
-        kind: 'random',
-        type: 'enemy',
-        group: 'ground-enemy-l1',
-        options: [
-          { variant: 'slime-l1', weight: 3 },
-          { variant: 'bug-l1', weight: 1 },
-        ],
-        x,
-        y,
-      };
-      return random;
-    }
-    case 'trap':
-      return { id, kind: 'fixed', type: 'trap', variant: 'spore-trap', x, y };
-    case 'reward':
-      return { id, kind: 'fixed', type: 'reward', variant: 'potion', x, y };
-    case 'rewardRandom': {
-      const random: RandomRoomEntity = {
-        id,
-        kind: 'random',
-        type: 'reward',
-        group: 'treasure-l1',
-        options: [
-          { variant: 'key', weight: 1 },
-          { variant: 'coin', weight: 1 },
-          { variant: 'bomb', weight: 1 },
-        ],
-        x,
-        y,
-      };
-      return random;
-    }
-    case 'bombReward':
-      return { id, kind: 'fixed', type: 'bombReward', variant: 'potion', x, y };
-    case 'spawn':
-      return { id, kind: 'fixed', type: 'playerSpawn', variant: 'isaac-test', x, y };
+  const id = `${layer.replace(/:/g, '-')}-${x}-${y}`;
+  if (layer === 'floor') {
+    return null;
   }
+  if (layer === 'rock') {
+    return { id, kind: 'fixed', type: 'rock', variant: 'boulder', x, y };
+  }
+  if (layer === 'tallGrass') {
+    return { id, kind: 'fixed', type: 'tallGrass', variant: 'leaves', x, y };
+  }
+  if (layer === 'trap') {
+    return { id, kind: 'fixed', type: 'trap', variant: 'spore-trap', x, y };
+  }
+  if (layer === 'bombReward') {
+    return { id, kind: 'fixed', type: 'bombReward', variant: 'potion', x, y };
+  }
+  if (layer === 'itemPedestal') {
+    return { id, kind: 'fixed', type: 'itemPedestal', variant: 'random', x, y };
+  }
+  if (layer === 'spawn') {
+    return { id, kind: 'fixed', type: 'playerSpawn', variant: 'isaac-test', x, y };
+  }
+  if (layer === 'reward:random') {
+    const random: RandomRoomEntity = {
+      id,
+      kind: 'random',
+      type: 'reward',
+      group: 'object',
+      options: [
+        ...EDITOR_REWARD_VARIANTS.map(({ id: variant }) => ({ variant, weight: 1 })),
+        { variant: 'itemPedestal', weight: 1 },
+      ],
+      x,
+      y,
+    };
+    return random;
+  }
+  if (layer.startsWith('reward:')) {
+    const variant = layer.slice('reward:'.length);
+    return { id, kind: 'fixed', type: 'reward', variant, x, y };
+  }
+  if (layer.startsWith('enemy:')) {
+    const variant = layer.slice('enemy:'.length);
+    return { id, kind: 'fixed', type: 'enemy', variant, x, y };
+  }
+  return null;
 }
 
 /** Pinta una celda. Las entidades tallan suelo automáticamente. */
@@ -256,14 +279,12 @@ export function paintCell(state: EditorState, x: number, y: number): EditorState
     return state;
   }
 
-  if (state.layer === 'floor' || state.layer === 'wall') {
-    template.entities = template.entities.filter((entity) => entity.x !== x || entity.y !== y);
-    setGridCell(template, x, y, state.layer === 'floor' ? '.' : '#');
+  template.entities = template.entities.filter((entity) => entity.x !== x || entity.y !== y);
+  setGridCell(template, x, y, '.');
+  if (state.layer === 'floor') {
     return commit(state, refreshDoorBlocks(template));
   }
 
-  setGridCell(template, x, y, '.');
-  template.entities = template.entities.filter((entity) => entity.x !== x || entity.y !== y);
   if (state.layer === 'spawn') {
     template.entities = template.entities.filter((entity) => entity.type !== 'playerSpawn');
   }

@@ -49,6 +49,7 @@ export type RoomEntityType =
   | 'tallGrass'
   | 'reward'
   | 'bombReward'
+  | 'itemPedestal'
   | 'activeItem'
   | 'decoration';
 

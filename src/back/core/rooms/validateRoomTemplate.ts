@@ -35,6 +35,7 @@ const ENTITY_TYPES: readonly RoomEntityType[] = [
   'tallGrass',
   'reward',
   'bombReward',
+  'itemPedestal',
   'activeItem',
   'decoration',
 ];

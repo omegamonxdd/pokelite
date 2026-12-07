@@ -86,6 +86,53 @@ describe('RoomInstance', () => {
     expect(resolved[0]!.variant).not.toBe('?');
   });
 
+  it('marca el pedestal de objeto para que la partida elija el objeto', () => {
+    const pedestal: RoomEntity = {
+      id: 'fixed-pedestal',
+      kind: 'fixed',
+      type: 'itemPedestal',
+      variant: 'random',
+      x: 1,
+      y: 1,
+    };
+    const resolved = resolveRoomEntities(
+      templateWith([pedestal]),
+      1,
+      { x: 0, y: 0, width: 3, height: 3 },
+      new SeededRng(5),
+      () => true,
+    );
+    expect(resolved[0]).toMatchObject({
+      type: 'itemPedestal',
+      variant: 'random',
+      sourceId: 'fixed-pedestal',
+    });
+  });
+
+  it('convierte un objeto aleatorio que cae en pedestal en itemPedestal', () => {
+    const random: RandomRoomEntity = {
+      id: 'random-object',
+      kind: 'random',
+      type: 'reward',
+      group: 'object',
+      options: [{ variant: 'itemPedestal', weight: 1 }],
+      x: 1,
+      y: 1,
+    };
+    const resolved = resolveRoomEntities(
+      templateWith([random]),
+      1,
+      { x: 0, y: 0, width: 3, height: 3 },
+      new SeededRng(5),
+      () => true,
+    );
+    expect(resolved[0]).toMatchObject({
+      type: 'itemPedestal',
+      variant: 'itemPedestal',
+      sourceId: 'random-object',
+    });
+  });
+
   it('da dos cargas a salas 2x2 y L, una al resto', () => {
     expect(defaultActiveCharges('2x2')).toBe(2);
     expect(defaultActiveCharges('L')).toBe(2);

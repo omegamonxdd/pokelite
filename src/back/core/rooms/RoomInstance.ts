@@ -125,11 +125,20 @@ export function resolveRoomEntities(
     if (!tile) {
       continue;
     }
-    const variant = entity.kind === 'fixed' ? entity.variant : resolveVariant(entity, rng);
+    const rawVariant = entity.kind === 'fixed' ? entity.variant : resolveVariant(entity, rng);
+    // El pedestal de objeto se resuelve en la partida (pool, desbloqueos y no
+    // repetición); aquí solo se marca el tipo para que llegue como pedestal.
+    // La variante se conserva para que la vista expandida lo reconozca aunque
+    // el marcador aleatorio siga siendo de tipo `reward` en la plantilla.
+    const isPedestal =
+      entity.type === 'itemPedestal' ||
+      (entity.type === 'reward' && rawVariant === 'itemPedestal');
+    const type = isPedestal ? 'itemPedestal' : entity.type;
+    const variant = rawVariant;
     resolved.push({
       id: `${roomId}:${entity.id}`,
       sourceId: entity.id,
-      type: entity.type,
+      type,
       variant,
       x: tile.x,
       y: tile.y,

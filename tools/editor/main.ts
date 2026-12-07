@@ -113,7 +113,7 @@ app.innerHTML = `
       </div>
       <textarea id="json-output" spellcheck="false"></textarea>
       <button id="btn-apply-json" type="button">Aplicar JSON editado</button>
-      <div class="hint">Doble clic en el marco = alternar puerta · roca/hueco delante la cierra · doble clic sobre ella la fuerza · Atajos: B pincel · E borrador · S selección · H/V espejo · Ctrl+Z deshacer · Ctrl+Y rehacer</div>
+      <div class="hint">Doble clic en el marco = alternar puerta · roca delante la cierra · doble clic sobre ella la fuerza · Atajos: B pincel · E borrador · S selección · H/V espejo · Ctrl+Z deshacer · Ctrl+Y rehacer</div>
     </section>
   </div>
 `;
@@ -240,6 +240,15 @@ function drawCanvas(): void {
   context.font = '13px Upheaval, monospace';
   context.textAlign = 'center';
   context.textBaseline = 'middle';
+  const rewardGlyphs: Record<string, { color: string; text: string }> = {
+    heart: { color: '#e05260', text: '♥' },
+    soulHeart: { color: '#6fb7ff', text: '♥' },
+    coin: { color: '#ffd75e', text: 'o' },
+    bomb: { color: '#9aa5b1', text: 'b' },
+    key: { color: '#c084fc', text: 'k' },
+    chest: { color: '#ff9f43', text: '▣' },
+    card: { color: '#8be9fd', text: '▤' },
+  };
   for (const entity of state.template.entities) {
     const cx = entity.x * CELL_SIZE + CELL_SIZE / 2;
     const cy = entity.y * CELL_SIZE + CELL_SIZE / 2;
@@ -252,15 +261,21 @@ function drawCanvas(): void {
       trap: { color: '#ffb347', text: 'T' },
       reward: { color: '#ffe066', text: 'R' },
       bombReward: { color: '#ff9f43', text: 'C' },
+      itemPedestal: { color: '#8be9fd', text: 'A' },
       activeItem: { color: '#8be9fd', text: 'A' },
       playerSpawn: { color: '#7fe0a3', text: 'P' },
       decoration: { color: '#8098a8', text: '·' },
     };
-    const style = entity.type === 'enemy' && entity.kind === 'random'
-      ? { color: '#e879f9', text: '?' }
-      : entity.type === 'reward' && entity.kind === 'random'
-        ? { color: '#f5d0fe', text: '¿' }
-        : glyph[entity.type] ?? { color: '#ffffff', text: '!' };
+    let style: { color: string; text: string };
+    if (entity.kind === 'random' && entity.type === 'reward') {
+      style = { color: '#f5d0fe', text: '¿' };
+    } else if (entity.kind === 'random' && entity.type === 'enemy') {
+      style = { color: '#e879f9', text: '?' };
+    } else if (entity.type === 'reward' && entity.kind === 'fixed') {
+      style = rewardGlyphs[entity.variant] ?? { color: '#ffe066', text: 'R' };
+    } else {
+      style = glyph[entity.type] ?? { color: '#ffffff', text: '!' };
+    }
     context.fillStyle = style.color;
     context.fillText(style.text, cx, cy);
   }
