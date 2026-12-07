@@ -39,15 +39,34 @@ describe('HudLayout', () => {
       'red',
       'red',
       'red',
-      'eternal',
+      'eternalHalf',
       'soul',
-      'soul',
-      'black',
+      'blackHalf',
     ]);
 
     addBrokenHeart(health);
     addBrokenHeart(health);
     expect(hudHeartIcons(health).slice(-2)).toEqual(['broken', 'broken']);
+  });
+
+  it('muestra medio corazón de alma, negra y eterna', () => {
+    const health: HealthState = {
+      red: 1,
+      soul: 3,
+      black: 1,
+      eternal: 1,
+      broken: 0,
+      maxRed: 6,
+    };
+    expect(hudHeartIcons(health)).toEqual([
+      'half',
+      'empty',
+      'empty',
+      'eternalHalf',
+      'soul',
+      'soulHalf',
+      'blackHalf',
+    ]);
   });
 
   it('nunca muestra más de los doce espacios del HUD', () => {

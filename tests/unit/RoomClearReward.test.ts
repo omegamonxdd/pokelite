@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { createRunState } from '@back/core/combat/RoomCombat';
-import { createHealth } from '@back/core/health/PlayerHealth';
+import {
+  createHealth,
+  healHealth,
+  MAX_TOTAL_HEALTH,
+  totalHealth,
+} from '@back/core/health/PlayerHealth';
 import { SeededRng } from '@back/core/rng/SeededRng';
 import {
   applyLootPickup,
@@ -188,11 +193,47 @@ describe('RoomClearReward (Fase 9)', () => {
 
     lootTarget.health = createHealth();
     lootTarget.health.red = lootTarget.health.maxRed;
-    const wasted: LootPickup = {
+    const full: LootPickup = {
       id: 'h2', type: 'heart', x: 1, y: 1, collected: false,
     };
-    applyLootPickup(lootTarget, wasted);
+    expect(applyLootPickup(lootTarget, full)).toBeNull();
+    expect(full.collected).toBe(false);
     expect(lootTarget.health.red).toBe(lootTarget.health.maxRed);
     expect(lootTarget.health.soul).toBe(0);
+  });
+
+  it('un corazón rojo con la vida roja llena queda en el suelo', () => {
+    const lootTarget = target();
+    lootTarget.health.red = lootTarget.health.maxRed;
+    const room = createRoomLoot('1:7');
+    const heart: LootPickup = {
+      id: 'full-red', type: 'heart', x: 7, y: 4, collected: false,
+    };
+    room.loot.push(heart);
+
+    expect(collectLootAt(lootTarget, room, { x: 7, y: 4 })).toEqual([]);
+    expect(heart.collected).toBe(false);
+    expect(lootTarget.health.red).toBe(lootTarget.health.maxRed);
+  });
+
+  it('con los doce corazones ocupados ningún corazón se recoge', () => {
+    const lootTarget = target();
+    lootTarget.health.red = lootTarget.health.maxRed;
+    healHealth(lootTarget.health, 'soul', 18);
+    expect(totalHealth(lootTarget.health)).toBe(MAX_TOTAL_HEALTH);
+
+    const room = createRoomLoot('1:7');
+    const red: LootPickup = {
+      id: 'red', type: 'heart', x: 7, y: 4, collected: false,
+    };
+    const soul: LootPickup = {
+      id: 'soul', type: 'soulHeart', x: 7, y: 4, collected: false,
+    };
+    room.loot.push(red, soul);
+
+    expect(collectLootAt(lootTarget, room, { x: 7, y: 4 })).toEqual([]);
+    expect(red.collected).toBe(false);
+    expect(soul.collected).toBe(false);
+    expect(totalHealth(lootTarget.health)).toBe(MAX_TOTAL_HEALTH);
   });
 });

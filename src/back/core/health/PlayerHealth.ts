@@ -50,16 +50,48 @@ function halves(value: number): number {
 
 export function createHealth(containers = STARTING_HEART_CONTAINERS): HealthState {
   const maxRed = Math.max(MIN_HEART_CONTAINERS, containers) * HALF_HEARTS_PER_CONTAINER;
-  return { red: maxRed, soul: 0, black: 0, eternal: 0, broken: 0, maxRed };
+  return normalizeHealth({ red: maxRed, soul: 0, black: 0, eternal: 0, broken: 0, maxRed });
 }
 
-function extraCapacity(health: HealthState): number {
+/** Espacio para alma/negra/eterna fuera de los contenedores rojos. */
+export function extraCapacity(health: HealthState): number {
   return Math.max(0, MAX_TOTAL_HEALTH - health.maxRed);
+}
+
+/** True cuando los doce espacios de vida están ocupados. */
+export function isHealthFull(health: HealthState): boolean {
+  return totalHealth(health) >= MAX_TOTAL_HEALTH;
+}
+
+/**
+ * Indica si un pickup de corazón puede curar algo. Sin espacio no se recoge:
+ * el objeto permanece en el suelo. El rojo exige un contenedor libre; alma y
+ * negra exigen hueco fuera de los contenedores y que no estén los doce llenos.
+ */
+export function canHealHealth(health: HealthState, kind: HeartKind): boolean {
+  if (isHealthFull(health)) {
+    return false;
+  }
+  switch (kind) {
+    case 'red':
+      return health.red < health.maxRed;
+    case 'eternal':
+      return health.eternal < health.maxRed;
+    case 'soul':
+      return health.soul < extraCapacity(health);
+    case 'black':
+      return health.black < extraCapacity(health) - health.soul;
+    case 'broken':
+      return true;
+  }
 }
 
 /** Mantiene todas las reservas dentro de su capacidad y sin negativos. */
 export function normalizeHealth(health: HealthState): HealthState {
-  health.maxRed = Math.max(MIN_HEART_CONTAINERS * HALF_HEARTS_PER_CONTAINER, halves(health.maxRed));
+  health.maxRed = Math.min(
+    MAX_TOTAL_HEALTH,
+    Math.max(MIN_HEART_CONTAINERS * HALF_HEARTS_PER_CONTAINER, halves(health.maxRed)),
+  );
   health.broken = halves(health.broken);
   health.red = Math.min(halves(health.red), health.maxRed);
   health.eternal = Math.min(halves(health.eternal), health.maxRed);

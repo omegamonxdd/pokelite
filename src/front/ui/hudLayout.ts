@@ -47,7 +47,33 @@ export const HUD_LAYOUT = {
   noticeY: 274,
 } as const;
 
-export type HudHeartIcon = 'red' | 'half' | 'empty' | 'soul' | 'black' | 'eternal' | 'broken';
+export type HudHeartIcon =
+  | 'red'
+  | 'half'
+  | 'empty'
+  | 'soul'
+  | 'soulHalf'
+  | 'black'
+  | 'blackHalf'
+  | 'eternal'
+  | 'eternalHalf'
+  | 'broken';
+
+/** Convierte medias vidas en iconos completos más, si sobra, medio icono. */
+function pushHalfHearts(
+  icons: HudHeartIcon[],
+  halves: number,
+  full: HudHeartIcon,
+  half: HudHeartIcon,
+): void {
+  const total = Math.max(0, Math.round(halves));
+  for (let index = 0; index < Math.floor(total / HALF_HEARTS_PER_CONTAINER); index += 1) {
+    icons.push(full);
+  }
+  if (total % HALF_HEARTS_PER_CONTAINER === 1) {
+    icons.push(half);
+  }
+}
 
 /**
  * Orden de los corazones en el HUD de Repentance: rojos, eterna, alma, negra y
@@ -63,15 +89,9 @@ export function hudHeartIcons(health: HealthState): HudHeartIcon[] {
     const red = health.red - offset;
     icons.push(red >= HALF_HEARTS_PER_CONTAINER ? 'red' : red === 1 ? 'half' : 'empty');
   }
-  for (let half = 0; half < health.eternal; half += 1) {
-    icons.push('eternal');
-  }
-  for (let half = 0; half < health.soul; half += 1) {
-    icons.push('soul');
-  }
-  for (let half = 0; half < health.black; half += 1) {
-    icons.push('black');
-  }
+  pushHalfHearts(icons, health.eternal, 'eternal', 'eternalHalf');
+  pushHalfHearts(icons, health.soul, 'soul', 'soulHalf');
+  pushHalfHearts(icons, health.black, 'black', 'blackHalf');
   for (let broken = 0; broken < health.broken; broken += 1) {
     icons.push('broken');
   }

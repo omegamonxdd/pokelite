@@ -365,8 +365,11 @@ export class GameHud {
       half: { fill: 0xe04b3a, edge: 0x7a1f22, dark: 0x3a1418 },
       empty: { fill: 0x2a1219, edge: 0x7a1f22, dark: 0x140b0f },
       soul: { fill: 0x7fd4f5, edge: 0x2b6f9e, dark: 0x183b57 },
+      soulHalf: { fill: 0x7fd4f5, edge: 0x2b6f9e, dark: 0x183b57 },
       black: { fill: 0x3a2b4a, edge: 0x9a6fd0, dark: 0x120d16 },
+      blackHalf: { fill: 0x3a2b4a, edge: 0x9a6fd0, dark: 0x120d16 },
       eternal: { fill: 0xf5d75e, edge: 0xfff3b0, dark: 0x6b4a12 },
+      eternalHalf: { fill: 0xf5d75e, edge: 0xfff3b0, dark: 0x6b4a12 },
       broken: { fill: 0x5b3030, edge: 0x9a5b5b, dark: 0x1a0d0d },
     };
     const color = palette[kind];
@@ -398,7 +401,9 @@ export class GameHud {
       }
     };
 
-    if (kind === 'half') {
+    const isHalf =
+      kind === 'half' || kind === 'soulHalf' || kind === 'blackHalf' || kind === 'eternalHalf';
+    if (isHalf) {
       fill(2, 6, color.fill);
       fill(6, 10, color.dark);
     } else {
@@ -407,6 +412,8 @@ export class GameHud {
 
     if (kind === 'soul' || kind === 'black' || kind === 'eternal') {
       block(3, 3, 2, 2, kind === 'black' ? 0x9a6fd0 : 0xffffff);
+    } else if (kind === 'soulHalf' || kind === 'blackHalf' || kind === 'eternalHalf') {
+      block(3, 3, 2, 2, kind === 'blackHalf' ? 0x9a6fd0 : 0xffffff);
     }
     if (kind === 'broken') {
       g.lineStyle(1, 0x120d10, 1);

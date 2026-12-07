@@ -1,4 +1,4 @@
-import { healHealth, type HealthState } from '@back/core/health/PlayerHealth';
+import { canHealHealth, healHealth, type HealthState, type HeartKind } from '@back/core/health/PlayerHealth';
 import { pickChest } from '@back/core/loot/chestCatalog';
 import { SeededRng } from '@back/core/rng/SeededRng';
 
@@ -216,13 +216,40 @@ export function grantRoomClearLoot(
   return pickup;
 }
 
+/** Tipo de efecto real de un pickup; los cofres antiguos guardan su contenido. */
+function appliedType(pickup: LootPickup): PickupType {
+  return pickup.type === 'chest' ? (pickup.content ?? 'coin') : pickup.type;
+}
+
+function heartKindFor(type: PickupType): HeartKind | null {
+  if (type === 'heart') {
+    return 'red';
+  }
+  if (type === 'soulHeart') {
+    return 'soul';
+  }
+  return null;
+}
+
+/**
+ * Un corazón solo se puede recoger si cura algo: rojo con contenedor libre y
+ * alma/negra con hueco antes de los doce corazones. Si no, queda en el suelo.
+ */
+export function canCollectPickup(target: RewardTarget, pickup: LootPickup): boolean {
+  if (pickup.collected) {
+    return false;
+  }
+  const kind = heartKindFor(appliedType(pickup));
+  return kind ? canHealHealth(target.health, kind) : true;
+}
+
 /** Aplica un pickup al objetivo. Un cofre entrega su contenido. */
 export function applyLootPickup(target: RewardTarget, pickup: LootPickup): LootApplication | null {
-  if (pickup.collected) {
+  if (!canCollectPickup(target, pickup)) {
     return null;
   }
+  const type = appliedType(pickup);
   pickup.collected = true;
-  const type = pickup.type === 'chest' ? (pickup.content ?? 'coin') : pickup.type;
   switch (type) {
     case 'card':
       target.cards += 1;
@@ -231,7 +258,7 @@ export function applyLootPickup(target: RewardTarget, pickup: LootPickup): LootA
       target.coins += 1;
       break;
     case 'heart':
-      // Como en Repentance, un corazón rojo con todos los contenedores llenos se desperdicia.
+      // Ya se comprobó que hay contenedor rojo libre; si está lleno no se recoge.
       healHealth(target.health, 'red', 2);
       break;
     case 'soulHeart':

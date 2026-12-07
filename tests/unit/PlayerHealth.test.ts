@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   addBrokenHeart,
+  canHealHealth,
   createHealth,
   damageHealth,
   formatHealth,
@@ -104,5 +105,37 @@ describe('PlayerHealth (Repentance)', () => {
     expect(killed.dead).toBe(true);
     expect(totalHealth(health)).toBe(0);
     expect(damageHealth(health, 1).damage).toBe(0);
+  });
+
+  it('solo se puede curar rojo con un contenedor libre', () => {
+    const health = createHealth();
+    expect(canHealHealth(health, 'red')).toBe(false);
+
+    health.red = 3;
+    expect(canHealHealth(health, 'red')).toBe(true);
+    healHealth(health, 'red', 3);
+    expect(health.red).toBe(6);
+    expect(canHealHealth(health, 'red')).toBe(false);
+  });
+
+  it('con los doce corazones ocupados no se puede curar ningún corazón', () => {
+    const health = createHealth();
+    healHealth(health, 'soul', 18);
+    expect(totalHealth(health)).toBe(MAX_TOTAL_HEALTH);
+    expect(canHealHealth(health, 'red')).toBe(false);
+    expect(canHealHealth(health, 'soul')).toBe(false);
+
+    damageHealth(health, 1);
+    expect(canHealHealth(health, 'soul')).toBe(true);
+  });
+
+  it('la capacidad nunca supera los doce corazones', () => {
+    const health = createHealth(20);
+    expect(health.maxRed).toBe(MAX_TOTAL_HEALTH);
+    expect(heartContainers(health)).toBe(12);
+
+    health.maxRed = 99;
+    normalizeHealth(health);
+    expect(health.maxRed).toBe(MAX_TOTAL_HEALTH);
   });
 });
