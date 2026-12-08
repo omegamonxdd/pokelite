@@ -8,6 +8,7 @@
 import {
   ACTIVE_CHARGE_MAX,
   createRunState,
+  enemyBehavior,
   getEnemyStats,
   type BombRewardState,
 } from '@back/core/combat/RoomCombat';
@@ -293,6 +294,7 @@ function restoreCombatant(value: unknown): Combatant | null {
   const variant = text(raw.variant, 'unknown');
   const stats = getEnemyStats(variant);
   const kind = COMBATANT_KINDS.find((candidate) => candidate === raw.kind) ?? 'enemy';
+  const behavior = enemyBehavior(stats);
   return {
     id: raw.id,
     kind,
@@ -305,6 +307,13 @@ function restoreCombatant(value: unknown): Combatant | null {
     speed: decimal(raw.speed, stats.speed, 0, 100),
     damage: decimal(raw.damage, stats.damage, 0, 100),
     alive: boolean(raw.alive, true),
+    behavior,
+    attack: stats.attack ? { ...stats.attack } : undefined,
+    summon: stats.summon ? { ...stats.summon } : undefined,
+    attackCooldownMs:
+      behavior === 'ranged' ? (stats.attack?.cooldownMs ?? 0) : undefined,
+    summonCooldownMs:
+      behavior === 'summoner' ? (stats.summon?.cooldownMs ?? 0) : undefined,
   };
 }
 
@@ -342,6 +351,8 @@ function restoreRoomCombat(value: unknown): RoomCombat | null {
           .filter((entry): entry is BombRewardState => entry !== null)
       : [],
     projectiles: [],
+    enemyProjectiles: [],
+    nextEnemyProjectileId: 1,
     fireCooldown: 0,
   };
 }

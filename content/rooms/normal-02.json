@@ -25,8 +25,8 @@
   },
   "entities": [
     { "id": "spawn", "kind": "fixed", "type": "playerSpawn", "variant": "isaac-test", "x": 7, "y": 4 },
-    { "id": "enemy-1", "kind": "fixed", "type": "enemy", "variant": "bug-l1", "x": 5, "y": 3 },
-    { "id": "enemy-2", "kind": "fixed", "type": "enemy", "variant": "slime-l1", "x": 9, "y": 5 },
+    { "id": "enemy-1", "kind": "fixed", "type": "enemy", "variant": "makuhita", "x": 5, "y": 3 },
+    { "id": "enemy-2", "kind": "fixed", "type": "enemy", "variant": "makuhita", "x": 9, "y": 5 },
     { "id": "pit-1", "kind": "fixed", "type": "pit", "variant": "hole", "x": 7, "y": 6 },
     { "id": "grass-1", "kind": "fixed", "type": "tallGrass", "variant": "leaves", "x": 3, "y": 2 },
     { "id": "grass-2", "kind": "fixed", "type": "tallGrass", "variant": "leaves", "x": 11, "y": 6 },

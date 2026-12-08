@@ -12,8 +12,8 @@ import {
 } from '@back/core/combat/RoomCombat';
 
 const enemies: CombatantSpawn[] = [
-  { id: 's:e1', kind: 'enemy', variant: 'slime-l1', x: 3, y: 3 },
-  { id: 's:e2', kind: 'enemy', variant: 'slime-l1', x: 5, y: 5 },
+  { id: 's:e1', kind: 'enemy', variant: 'makuhita', x: 3, y: 3 },
+  { id: 's:e2', kind: 'enemy', variant: 'makuhita', x: 5, y: 5 },
 ];
 
 function combat() {

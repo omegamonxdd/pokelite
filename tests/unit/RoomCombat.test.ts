@@ -31,7 +31,7 @@ import {
 const slime: CombatantSpawn = {
   id: 's:enemy-1',
   kind: 'enemy',
-  variant: 'slime-l1',
+  variant: 'makuhita',
   x: 3,
   y: 3,
 };
@@ -63,7 +63,7 @@ describe('RoomCombat (Fase 6)', () => {
     const spawns = combatSpawns([
       { id: 'spawn', type: 'playerSpawn', variant: 'isaac-test', x: 1, y: 1 },
       { id: 'rock', type: 'rock', variant: 'boulder', x: 2, y: 1 },
-      { id: 'slime', type: 'enemy', variant: 'slime-l1', x: 3, y: 1 },
+      { id: 'slime', type: 'enemy', variant: 'makuhita', x: 3, y: 1 },
       { id: 'boss', type: 'boss', variant: 'wishiwashi', x: 4, y: 1 },
       { id: 'trap', type: 'trap', variant: 'spore-trap', x: 5, y: 1 },
       { id: 'reward', type: 'bombReward', variant: 'potion', x: 6, y: 1 },
@@ -276,12 +276,13 @@ describe('RoomCombat (Fase 6)', () => {
       '3,3', '2,2', '3,2', '2,4', '3,4',
       '3,3', '2,2', '3,2', '2,4', '3,4',
     ]);
-    expect(combat.enemies[0]!.x).toBeCloseTo(2.89, 5);
+    expect(combat.enemies[0]!.x).toBeCloseTo(2.87, 5);
   });
 
   it('reutiliza el resultado sin cambios sin alterar un despeje anterior', () => {
     const run = createRunState();
-    const combat = combatWith([{ ...slime, variant: 'bug-l1', x: 2.2, y: 3 }]);
+    const combat = combatWith([{ ...slime, x: 2.2, y: 3 }]);
+    combat.enemies[0]!.hp = 1;
     const options = {
       player: { x: 1, y: 3 },
       isWalkable: walkable,
@@ -383,7 +384,8 @@ describe('RoomCombat (Fase 6)', () => {
 
   it('despejar la sala abre puertas y entrega cargas una sola vez', () => {
     const run = createRunState();
-    const combat = combatWith([{ ...slime, variant: 'bug-l1', x: 2.2, y: 3 }]);
+    const combat = combatWith([{ ...slime, x: 2.2, y: 3 }]);
+    combat.enemies[0]!.hp = 1;
     const options = {
       player: { x: 1, y: 3 },
       isWalkable: walkable,
@@ -478,7 +480,8 @@ describe('RoomCombat (Fase 7)', () => {
     expect(trapResult.damageTaken).toBe(1);
     expect(trapOnly.enemies[0]!.alive).toBe(true);
 
-    const mixed = combatWith([{ ...slime, variant: 'bug-l1', x: 2.2, y: 3 }, trap]);
+    const mixed = combatWith([{ ...slime, x: 2.2, y: 3 }, trap]);
+    mixed.enemies[0]!.hp = 1;
     expect(mixed.locked).toBe(true);
     fireProjectile(run, mixed, { x: 1, y: 3 }, { x: 1, y: 0 });
     const cleared = updateRoomCombat(run, mixed, {
@@ -537,10 +540,116 @@ describe('RoomCombat (Fase 7)', () => {
   });
 });
 
+describe('RoomCombat (arquetipos de enemigo)', () => {
+  it('Makuhita es cuerpo a cuerpo con 16 de vida y sin ataques especiales', () => {
+    const stats = getEnemyStats('makuhita');
+    expect(stats).toMatchObject({ hp: 16, behavior: 'melee' });
+    expect(stats.attack).toBeUndefined();
+    expect(stats.summon).toBeUndefined();
+
+    const combat = combatWith([{ ...slime, x: 4, y: 4 }]);
+    expect(combat.enemies[0]).toMatchObject({
+      variant: 'makuhita',
+      behavior: 'melee',
+      hp: 16,
+      alive: true,
+    });
+    expect(combat.enemies[0]!.attack).toBeUndefined();
+    expect(combat.enemies[0]!.summon).toBeUndefined();
+  });
+
+  it('el enemigo de rango se detiene y dispara proyectiles que dañan al jugador', () => {
+    const run = createRunState();
+    const combat = combatWith([{ ...slime, x: 3, y: 3 }]);
+    const shooter = combat.enemies[0]!;
+    shooter.behavior = 'ranged';
+    shooter.attack = { cooldownMs: 500, range: 5, projectileSpeed: 4, radius: 0.14 };
+    shooter.attackCooldownMs = 0;
+
+    const options = {
+      deltaMs: 100,
+      player: { x: 0, y: 3 },
+      isWalkable: walkable,
+      chargeReward: 1,
+      seed,
+    };
+    updateRoomCombat(run, combat, options);
+    expect(combat.enemyProjectiles).toHaveLength(1);
+    expect(shooter.x).toBeCloseTo(3);
+
+    const projectile = combat.enemyProjectiles[0]!;
+    projectile.x = 0;
+    projectile.y = 3;
+    projectile.vx = 0;
+    projectile.vy = 0;
+    const hit = updateRoomCombat(run, combat, { ...options, deltaMs: 16 });
+    expect(hit.damageTaken).toBe(1);
+    expect(totalHealth(run.health)).toBe(5);
+    expect(combat.enemyProjectiles).toHaveLength(0);
+  });
+
+  it('el invocador crea una cría y respeta su límite de vivos', () => {
+    const run = createRunState();
+    const combat = combatWith([{ ...slime, x: 3, y: 3 }]);
+    const summoner = combat.enemies[0]!;
+    summoner.behavior = 'summoner';
+    summoner.summon = {
+      variant: 'makuhita',
+      cooldownMs: 500,
+      range: 5,
+      maxAlive: 1,
+    };
+    summoner.summonCooldownMs = 0;
+
+    const options = {
+      deltaMs: 100,
+      player: { x: 2, y: 3 },
+      isWalkable: walkable,
+      chargeReward: 1,
+      seed,
+    };
+    updateRoomCombat(run, combat, options);
+    expect(combat.enemies).toHaveLength(2);
+    expect(combat.enemies[1]).toMatchObject({
+      variant: 'makuhita',
+      behavior: 'melee',
+      alive: true,
+    });
+
+    // La cría cuenta para el máximo: no aparece una tercera.
+    updateRoomCombat(run, combat, options);
+    expect(combat.enemies).toHaveLength(2);
+  });
+
+  it('rodea una roca que bloquea el camino recto sin entrar en ella', () => {
+    const run = createRunState();
+    const combat = combatWith([slime]);
+    const enemy = combat.enemies[0]!;
+    enemy.x = 2;
+    enemy.y = 2;
+    enemy.speed = 10;
+
+    const blocked = new Set(['3,2']);
+    const isWalkable = (x: number, y: number): boolean => !blocked.has(`${x},${y}`);
+    updateRoomCombat(run, combat, {
+      deltaMs: 100,
+      player: { x: 5, y: 2 },
+      isWalkable,
+      chargeReward: 1,
+      seed,
+    });
+
+    expect(enemy.x).toBeCloseTo(2);
+    expect(enemy.y).not.toBeCloseTo(2);
+    expect(blocked.has(`${Math.round(enemy.x)},${Math.round(enemy.y)}`)).toBe(false);
+  });
+});
+
 describe('RoomCombat (botín de sala)', () => {
   it('entrega el botín una sola vez y en la posición indicada', () => {
     const run = createRunState({ luck: 10 });
-    const combat = combatWith([{ ...slime, variant: 'bug-l1', x: 2.2, y: 3 }]);
+    const combat = combatWith([{ ...slime, x: 2.2, y: 3 }]);
+    combat.enemies[0]!.hp = 1;
     const options = {
       player: { x: 1, y: 3 },
       isWalkable: walkable,

@@ -28,11 +28,12 @@ describe('nombres seguros de sprites', () => {
     expect(getCharacter('pichu').spriteFolder).toBe('pichu');
   });
 
-  it('deriva la carpeta de los jefes desde species/forms y deja sin carpeta a los genéricos', () => {
+  it('deriva la carpeta de los jefes desde species/forms y de la especie de Makuhita', () => {
     expect(enemySpriteFolder(getEnemyStats('wishiwashi'))).toBe('wishiwashi');
     expect(enemySpriteFolder(getEnemyStats('wishiwashi'), 'school')).toBe('wishiwashi-school');
     expect(enemySpriteFolder(getEnemyStats('pidgeot'))).toBe('pidgeot');
-    expect(enemySpriteFolder(getEnemyStats('slime-l1'))).toBeNull();
+    expect(enemySpriteFolder(getEnemyStats('makuhita'))).toBe('makuhita');
+    expect(enemySpriteFolder(getEnemyStats('desconocido'))).toBeNull();
   });
 
   it('usa spriteFolder explícito solo si es seguro y, si no, deriva del sprite', () => {

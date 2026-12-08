@@ -13,8 +13,8 @@ const marker: RandomRoomEntity = {
   type: 'enemy',
   group: 'ground-enemy-l1',
   options: [
-    { variant: 'slime-l1', weight: 3 },
-    { variant: 'bug-l1', weight: 1 },
+    { variant: 'makuhita', weight: 3 },
+    { variant: 'makuhita-alto', weight: 1 },
   ],
   x: 1,
   y: 1,
@@ -47,17 +47,17 @@ describe('RoomInstance', () => {
     );
 
     const variants = new Set<string>();
-    let slimes = 0;
+    let makuhitas = 0;
     for (let seed = 0; seed < 500; seed += 1) {
       const variant = resolveVariant(marker, new SeededRng(seed));
       variants.add(variant);
-      if (variant === 'slime-l1') {
-        slimes += 1;
+      if (variant === 'makuhita') {
+        makuhitas += 1;
       }
     }
-    expect(variants).toEqual(new Set(['slime-l1', 'bug-l1']));
-    expect(slimes).toBeGreaterThan(300);
-    expect(slimes).toBeLessThan(450);
+    expect(variants).toEqual(new Set(['makuhita', 'makuhita-alto']));
+    expect(makuhitas).toBeGreaterThan(300);
+    expect(makuhitas).toBeLessThan(450);
   });
 
   it('resuelve la recompensa aleatoria al cargar la sala en vez de dejar «?»', () => {
@@ -170,7 +170,7 @@ describe('RoomInstance', () => {
       sourceId: 'random-enemy',
       type: 'enemy',
     });
-    expect(['slime-l1', 'bug-l1']).toContain(resolved[0]!.variant);
+    expect(['makuhita', 'makuhita-alto']).toContain(resolved[0]!.variant);
     expect(resolved[0]!.x).toBeGreaterThanOrEqual(rect.x);
     expect(resolved[0]!.x).toBeLessThan(rect.x + rect.width);
     expect(resolved[0]!.y).toBeGreaterThanOrEqual(rect.y);

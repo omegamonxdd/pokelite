@@ -98,7 +98,7 @@ describe('Playtest (Fase 4)', () => {
       id: 'enemy',
       kind: 'fixed',
       type: 'enemy',
-      variant: 'slime-l1',
+      variant: 'makuhita',
       x: 3,
       y: 2,
     });

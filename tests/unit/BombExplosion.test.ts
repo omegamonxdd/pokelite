@@ -7,8 +7,8 @@ const combatWithEnemies = () =>
   createRoomCombat(
     '1:7',
     [
-      { id: 'near', kind: 'enemy', variant: 'slime-l1', x: 5, y: 5 },
-      { id: 'far', kind: 'enemy', variant: 'slime-l1', x: 12, y: 8 },
+      { id: 'near', kind: 'enemy', variant: 'makuhita', x: 5, y: 5 },
+      { id: 'far', kind: 'enemy', variant: 'makuhita', x: 12, y: 8 },
     ],
     true,
   );
@@ -18,6 +18,9 @@ describe('explodeBomb', () => {
     const run = createRunState();
     run.stats.damage = 2;
     const combat = combatWithEnemies();
+    combat.enemies.forEach((enemy) => {
+      enemy.hp = 2;
+    });
     const result = explodeBomb(run, combat, { x: 5, y: 5 });
 
     expect(result.enemyIds).toEqual(['near']);

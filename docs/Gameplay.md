@@ -10,7 +10,7 @@ Inicio de run (personaje, semilla y ranura) → seis pisos con salas conectadas 
 
 | Sistema | Qué hace | Archivo |
 | --- | --- | --- |
-| Combate de sala | Enemigos, jefes, trampas y hierba alta. Las puertas se bloquean hasta despejar la sala o usar una bomba; las trampas dañan pero no cuentan para el despeje, y los disparos cortan las hojas de hierba. | `src/back/core/combat/RoomCombat.ts`, `src/back/core/rooms/RoomView.ts` |
+| Combate de sala | Enemigos, jefes, trampas y hierba alta. Las puertas se bloquean hasta despejar la sala o usar una bomba; las trampas dañan pero no cuentan para el despeje, y los disparos cortan las hojas de hierba. Los enemigos pueden ser cuerpo a cuerpo (daño por contacto), de rango (proyectiles) o invocadores (crean crías). | `src/back/core/combat/RoomCombat.ts`, `src/back/core/rooms/RoomView.ts` |
 | Disparo y stats | Dirección de disparo y proyectiles con vida ligada al rango. `PlayerStats` es la fuente única para movimiento y disparo. | `src/back/core/combat/RoomCombat.ts`, `src/back/core/stats/baseStats.ts`, `src/back/core/stats/PlayerStats.ts` |
 | Vida por medias corazones | Hasta doce corazones en dos filas de seis. Corazones rojo, de alma, negro, eterno y roto. El daño consume negro, luego alma y luego rojo; consumir un corazón negro provoca una explosión y el roto reduce la capacidad. Cada golpe normal quita media vida; en difícil, desde el piso 7 quita una vida entera. El daño especial tiene su propia cantidad y no depende de dificultad ni piso. Un corazón rojo solo se recoge si queda un contenedor libre, y con los doce corazones ocupados ningún corazón se recoge: el pickup permanece en el suelo. | `src/back/core/health/PlayerHealth.ts`, `src/back/core/health/IncomingDamage.ts`, `src/back/core/loot/RoomClearReward.ts` |
 | Bombas | Se plantan y detonan a los 2 s. La explosión ocupa 3x3, daña, rompe rocas, canjea las recompensas ocultas y revela salas secretas. | `src/back/core/combat/RoomCombat.ts`, `src/back/core/combat/bombExplosion.ts`, `src/front/scenes/GameScene.ts` |
@@ -30,7 +30,7 @@ Solo se listan nombres; los valores concretos viven en `content/` y no se fijan 
 
 - **Personajes jugables:** Pichu (`content/characters/characters.json`).
 - **Jefes:** Wishiwashi y Pidgeot, presentes en las pools `1-2`, `3-4` y `5-6` (`content/bosses/pools.json`, `content/enemies/enemies.json`).
-- **Enemigos:** familias Slime y Bicho, con variantes de Pradera y Sotobosque (`content/enemies/enemies.json`).
+- **Enemigos:** Makuhita, cuerpo a cuerpo, con sprites PMD de caminar y desmayarse (`content/enemies/enemies.json`, `assets/sprites/enemigos/makuhita/`). El modelo de combate admite además arquetipos de rango (proyectiles) e invocador (crías), listos para futuras variantes.
 - **Objetos:** HP UP, PROTEINA, CARBOHIDRATOS, PP UP, PAÑUELO ELECCIÓN y CINTA ELECCIÓN; pools `treasure` y `boss` (`content/items/items.json`). Las pools `secret`, `chest`, `shop`, `pactArceus` y `pactGiratina` están definidas para contenido futuro.
 
 ## Persistencia

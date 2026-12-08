@@ -109,6 +109,16 @@ describe('PMD Collab', () => {
       expect(call.width).toBeGreaterThan(0);
       expect(call.height).toBeGreaterThan(0);
     }
+
+    // Makuhita solo aporta Walk y Faint; ambas hojas se cargan por separado.
+    expect(calls.find((call) => call.key === 'pmd.enemigos.makuhita.walk')).toMatchObject({
+      width: 32,
+      height: 40,
+    });
+    expect(calls.find((call) => call.key === 'pmd.enemigos.makuhita.faint')).toMatchObject({
+      width: 40,
+      height: 40,
+    });
   });
 
   it('no crea imágenes para especie desconocida o textura ausente', () => {

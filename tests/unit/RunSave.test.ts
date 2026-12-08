@@ -18,7 +18,7 @@ import {
 const slime: CombatantSpawn = {
   id: 's:enemy-1',
   kind: 'enemy',
-  variant: 'slime-l1',
+  variant: 'makuhita',
   x: 3,
   y: 3,
 };
@@ -185,8 +185,14 @@ describe('serializeRunState / deserializeRunState', () => {
     expect(restored!.run.nextProjectileId).toBe(19);
     expect(restored!.run.elapsedMs).toBe(169_000);
     expect(restored!.run.score).toBe(30_650);
-    expect(restored!.run.rooms.get(key)?.enemies[0]).toMatchObject({ hp: 1, alive: false });
+    expect(restored!.run.rooms.get(key)?.enemies[0]).toMatchObject({
+      hp: 1,
+      alive: false,
+      behavior: 'melee',
+    });
     expect(restored!.run.rooms.get(key)?.projectiles).toEqual([]);
+    expect(restored!.run.rooms.get(key)?.enemyProjectiles).toEqual([]);
+    expect(restored!.run.rooms.get(key)?.nextEnemyProjectileId).toBe(1);
     expect(restored!.run.rooms.get(key)?.fireCooldown).toBe(0);
     expect(restored!.run.loot.get(key)?.lootRolled).toBe(true);
     expect(restored!.run.loot.get(key)?.loot[1]).toMatchObject({

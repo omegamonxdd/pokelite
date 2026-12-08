@@ -96,6 +96,7 @@ import {
   addPmdSprite,
   fitPmdImage,
   pmdAnimKey,
+  pmdAnimationTextureKey,
   pmdTextureKey,
   type PmdDirection,
 } from '@front/config/pmdSprites';
@@ -223,7 +224,10 @@ export class GameScene extends Phaser.Scene {
   private readonly combatPlayer: Point = { x: 0, y: 0 };
   private readonly combatReward: Point = { x: 0, y: 0 };
   private readonly enemyColors = new Map<string, number>();
-  private bossSprites = new Map<string, Phaser.GameObjects.Image>();
+  private combatSprites = new Map<string, Phaser.GameObjects.Sprite>();
+  private readonly faintSprites = new Set<Phaser.GameObjects.Sprite>();
+  /** Enemigos que ya se vieron vivos; detecta la transición a muerto en cualquier fuente de daño. */
+  private readonly knownAlive = new Set<string>();
   private player?: Phaser.GameObjects.Container;
   private playerSprite?: Phaser.GameObjects.Sprite;
   private playerFacing: PmdDirection = 'down';
@@ -456,7 +460,7 @@ export class GameScene extends Phaser.Scene {
     this.clearNotice();
     this.shotDirection = null;
 
-    this.clearBossSprites();
+    this.clearCombatSprites();
     this.player?.destroy(true);
     this.drawRoom();
     this.createPlayer();
@@ -1012,8 +1016,9 @@ export class GameScene extends Phaser.Scene {
     }
     const graphics = this.dynamicLayer;
     graphics.clear();
+    this.syncCombatDeaths();
 
-    for (const sprite of this.bossSprites.values()) {
+    for (const sprite of this.combatSprites.values()) {
       sprite.setVisible(false);
     }
 
@@ -1023,14 +1028,26 @@ export class GameScene extends Phaser.Scene {
       }
       const center = cellCenter(this.view, enemy);
       const radius = Math.max(4, enemy.radius * this.view.tileSize);
-      const textureKey = this.bossTextureKey(enemy);
+      const spriteInfo = this.combatSpriteInfo(enemy);
       let hasSprite = false;
-      if (textureKey && this.textures.exists(textureKey)) {
-        const image =
-          this.bossSprites.get(enemy.id) ?? this.add.image(0, 0, textureKey).setDepth(4);
-        image.setTexture(textureKey).setPosition(center.x, center.y).setVisible(true);
-        fitPmdImage(image, radius * 2);
-        this.bossSprites.set(enemy.id, image);
+      if (spriteInfo) {
+        const sprite =
+          this.combatSprites.get(enemy.id) ??
+          this.add.sprite(0, 0, spriteInfo.textureKey).setDepth(4);
+        sprite
+          .setTexture(spriteInfo.textureKey)
+          .setPosition(center.x, center.y)
+          .setVisible(true);
+        fitPmdImage(sprite, radius * 2);
+        if (spriteInfo.animKey) {
+          if (sprite.anims.currentAnim?.key !== spriteInfo.animKey) {
+            sprite.play(spriteInfo.animKey);
+          }
+        } else {
+          sprite.anims.stop();
+          sprite.setFrame(0);
+        }
+        this.combatSprites.set(enemy.id, sprite);
         hasSprite = true;
       }
       graphics.fillStyle(0x000000, 0.35);
@@ -1056,6 +1073,12 @@ export class GameScene extends Phaser.Scene {
     for (const projectile of this.combat.projectiles) {
       const center = cellCenter(this.view, projectile);
       graphics.fillStyle(0xfff3b0, 1);
+      graphics.fillCircle(center.x, center.y, Math.max(3, projectile.radius * this.view.tileSize));
+    }
+
+    for (const projectile of this.combat.enemyProjectiles) {
+      const center = cellCenter(this.view, projectile);
+      graphics.fillStyle(0xff5c6c, 1);
       graphics.fillCircle(center.x, center.y, Math.max(3, projectile.radius * this.view.tileSize));
     }
 
@@ -1132,17 +1155,86 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  /** Clave PMD del jefe según variante y fase (`solo`/`school`), sin tocar stats. */
-  private bossTextureKey(enemy: Combatant): string | null {
-    const folder = enemySpriteFolder(getEnemyStats(enemy.variant), phaseForBoss(enemy));
-    return folder ? pmdTextureKey('jefes', folder) : null;
+  /** PMD de un combatiente: jefes por fase y enemigos normales con Walk. */
+  private combatSpriteInfo(
+    enemy: Combatant,
+  ): { textureKey: string; animKey?: string } | null {
+    const stats = getEnemyStats(enemy.variant);
+    if (enemy.kind === 'enemy') {
+      const folder = enemySpriteFolder(stats);
+      if (!folder) {
+        return null;
+      }
+      const textureKey = pmdAnimationTextureKey('enemigos', folder, 'walk');
+      if (!this.textures.exists(textureKey)) {
+        return null;
+      }
+      const animKey = pmdAnimKey('enemigos', folder, 'walk', enemy.facing ?? 'down');
+      return { textureKey, animKey: this.anims.exists(animKey) ? animKey : undefined };
+    }
+    const folder = enemySpriteFolder(stats, phaseForBoss(enemy));
+    if (!folder) {
+      return null;
+    }
+    const textureKey = pmdTextureKey('jefes', folder);
+    return this.textures.exists(textureKey) ? { textureKey } : null;
   }
 
-  private clearBossSprites(): void {
-    for (const sprite of this.bossSprites.values()) {
+  /** Detecta muertes de cualquier origen y reproduce Faint una sola vez. */
+  private syncCombatDeaths(): void {
+    for (const enemy of this.combat.enemies) {
+      if (enemy.alive) {
+        this.knownAlive.add(enemy.id);
+        continue;
+      }
+      if (!this.knownAlive.delete(enemy.id)) {
+        continue;
+      }
+      const sprite = this.combatSprites.get(enemy.id);
+      if (sprite) {
+        sprite.destroy();
+        this.combatSprites.delete(enemy.id);
+      }
+      this.spawnFaintSprite(enemy);
+    }
+  }
+
+  /** Reproduce Faint una vez sobre la celda donde cayó un enemigo. */
+  private spawnFaintSprite(enemy: Combatant): void {
+    if (enemy.kind !== 'enemy') {
+      return;
+    }
+    const folder = enemySpriteFolder(getEnemyStats(enemy.variant));
+    if (!folder) {
+      return;
+    }
+    const textureKey = pmdAnimationTextureKey('enemigos', folder, 'faint');
+    const animKey = pmdAnimKey('enemigos', folder, 'faint', enemy.facing ?? 'down');
+    if (!this.textures.exists(textureKey) || !this.anims.exists(animKey)) {
+      return;
+    }
+    const center = cellCenter(this.view, enemy);
+    const radius = Math.max(4, enemy.radius * this.view.tileSize);
+    const sprite = this.add.sprite(center.x, center.y, textureKey).setDepth(4);
+    fitPmdImage(sprite, radius * 2);
+    sprite.play(animKey);
+    this.faintSprites.add(sprite);
+    sprite.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => {
+      this.faintSprites.delete(sprite);
+      sprite.destroy();
+    });
+  }
+
+  private clearCombatSprites(): void {
+    for (const sprite of this.combatSprites.values()) {
       sprite.destroy();
     }
-    this.bossSprites.clear();
+    this.combatSprites.clear();
+    this.knownAlive.clear();
+    for (const sprite of this.faintSprites) {
+      sprite.destroy();
+    }
+    this.faintSprites.clear();
   }
 
   private lootState(): RoomLootState {

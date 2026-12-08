@@ -45,8 +45,8 @@
   },
   "entities": [
     { "id": "spawn", "kind": "fixed", "type": "playerSpawn", "variant": "isaac-test", "x": 7, "y": 4 },
-    { "id": "enemy-1", "kind": "fixed", "type": "enemy", "variant": "slime-l1", "x": 4, "y": 3 },
-    { "id": "enemy-2", "kind": "fixed", "type": "enemy", "variant": "bug-l1", "x": 10, "y": 5 },
+    { "id": "enemy-1", "kind": "fixed", "type": "enemy", "variant": "makuhita", "x": 4, "y": 3 },
+    { "id": "enemy-2", "kind": "fixed", "type": "enemy", "variant": "makuhita", "x": 10, "y": 5 },
     { "id": "rock-1", "kind": "fixed", "type": "rock", "variant": "boulder", "x": 6, "y": 4 },
     { "id": "rock-2", "kind": "fixed", "type": "rock", "variant": "boulder", "x": 8, "y": 4 }
   ],

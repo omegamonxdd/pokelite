@@ -19,9 +19,11 @@ enemigos/<slug>/
 - La capa `-Anim` es la única que se usa en esta entrega; `-Offsets` y
   `-Shadow` se conservan para una fase posterior.
 
-Los enemigos genéricos actuales no tienen especie ni carpeta: siguen
-dibujándose como círculos hasta recibir una. Si falta una carpeta, se usa el
-mismo fallback sin textura rota ni petición extra.
+Makuhita es el enemigo normal actual: usa únicamente `Walk-Anim.png` y
+`Faint-Anim.png` en las cuatro direcciones cardinales. `Idle`, `Attack` y el
+resto de animaciones pueden estar declaradas en `AnimData.xml`; si no existe su
+`-Anim.png`, se ignoran. Cualquier variante sin carpeta válida sigue usando el
+fallback circular, sin textura rota ni petición extra.
 
 Ejemplo de origen:
 

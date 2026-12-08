@@ -69,6 +69,18 @@ La run completa tiene seis pisos. Las plantillas se agrupan por parejas mediante
 
 `RoomLibrary.query` compara la pool del filtro con la de la plantilla, y `pickRoomTemplate` relaja tipo y forma dentro de esa misma pool. En cada nivel de búsqueda se prueba primero la pool de la pareja y después el catálogo completo, de modo que una pool incompleta (por ejemplo, sin jefe propio) sigue generando pisos jugables. El editor acepta `floor` de 1 a 6 y guarda la sala en la pool correspondiente.
 
+## Enemigos y arquetipos
+
+El catálogo `content/enemies/enemies.json` alimenta a la vez el combate y la paleta del editor. Cada entrada declara `hp`, `speed`, `radius`, `damage`, `color` y, opcionalmente, `behavior`:
+
+- `melee` (por defecto): persigue al jugador y daña por contacto.
+- `ranged`: se acerca hasta `attack.range` y dispara proyectiles con `attack.cooldownMs`.
+- `summoner`: se acerca hasta `summon.range` y crea crías de `summon.variant`, respetando `summon.maxAlive` y el tope de la sala.
+
+Los jefes (`wishiwashi`, `pidgeot`) conservan el comportamiento cuerpo a cuerpo histórico y se referencian desde `content/bosses/pools.json`. Makuhita es el único enemigo normal actual; sus sprites PMD (`Walk` y `Faint` en cuatro direcciones) viven en `assets/sprites/enemigos/makuhita/`. Si una variante no tiene carpeta válida, se dibuja con el fallback circular.
+
+La IA persigue en línea recta y, si una roca bloquea ambos ejes, rodea el obstáculo por un lado fijo por enemigo para no oscilar.
+
 ## Salas secretas
 
 Las secretas usan el mismo sistema que cualquier sala: son `DungeonRoom` reales con su plantilla, sus entidades y su vista. La diferencia es que `DungeonLayoutGenerator.assignSpecials` las añade al final de `layout.rooms` con `hidden: true` y `doors: []`, de modo que los índices, el guardado y el minimapa no cambian de forma.

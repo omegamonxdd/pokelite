@@ -25,16 +25,15 @@
   },
   "entities": [
     { "id": "spawn", "kind": "fixed", "type": "playerSpawn", "variant": "isaac-test", "x": 7, "y": 4 },
-    { "id": "enemy-1", "kind": "fixed", "type": "enemy", "variant": "slime-l1", "x": 4, "y": 3 },
-    { "id": "enemy-2", "kind": "fixed", "type": "enemy", "variant": "slime-l1", "x": 10, "y": 5 },
+    { "id": "enemy-1", "kind": "fixed", "type": "enemy", "variant": "makuhita", "x": 4, "y": 3 },
+    { "id": "enemy-2", "kind": "fixed", "type": "enemy", "variant": "makuhita", "x": 10, "y": 5 },
     {
       "id": "enemy-random",
       "kind": "random",
       "type": "enemy",
       "group": "ground-enemy-l1",
       "options": [
-        { "variant": "slime-l1", "weight": 3 },
-        { "variant": "bug-l1", "weight": 1 }
+        { "variant": "makuhita", "weight": 1 }
       ],
       "x": 7,
       "y": 2

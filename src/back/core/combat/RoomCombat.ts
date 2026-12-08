@@ -42,6 +42,12 @@ export interface Point {
 
 export type CombatantKind = 'enemy' | 'boss' | 'trap';
 
+/** Arquetipo de combate: cuerpo a cuerpo, rango o invocador. */
+export type EnemyBehavior = 'melee' | 'ranged' | 'summoner';
+
+/** Dirección cardinal usada por las animaciones PMD. */
+export type EnemyFacing = 'down' | 'left' | 'up' | 'right';
+
 export interface EnemySpriteInfo {
   species?: number;
   forms?: Record<string, string | number>;
@@ -53,6 +59,22 @@ export interface EnemyPhaseInfo {
   speedMultiplier?: number;
 }
 
+/** Ataque a distancia de un enemigo de tipo rango. */
+export interface EnemyAttackInfo {
+  cooldownMs?: number;
+  range?: number;
+  projectileSpeed?: number;
+  radius?: number;
+}
+
+/** Configuración de un enemigo invocador. */
+export interface EnemySummonInfo {
+  variant: string;
+  cooldownMs?: number;
+  range?: number;
+  maxAlive?: number;
+}
+
 export interface EnemyStats {
   id: string;
   name: string;
@@ -61,6 +83,10 @@ export interface EnemyStats {
   radius: number;
   damage: number;
   color: string;
+  /** Por defecto `melee`; rango e invocador usan sus bloques de configuración. */
+  behavior?: EnemyBehavior;
+  attack?: EnemyAttackInfo;
+  summon?: EnemySummonInfo;
   sprite?: EnemySpriteInfo;
   /** Carpeta PMD opcional; los jefes también pueden derivarla de `sprite`. */
   spriteFolder?: string;
@@ -79,6 +105,16 @@ export interface Combatant {
   speed: number;
   damage: number;
   alive: boolean;
+  /** Copia del arquetipo del catálogo; los jefes siempre se comportan cuerpo a cuerpo. */
+  behavior?: EnemyBehavior;
+  attack?: EnemyAttackInfo;
+  summon?: EnemySummonInfo;
+  /** Milisegundos restantes hasta el próximo ataque a distancia. */
+  attackCooldownMs?: number;
+  /** Milisegundos restantes hasta la próxima invocación. */
+  summonCooldownMs?: number;
+  /** Última dirección hacia el jugador; alimenta la animación PMD. */
+  facing?: EnemyFacing;
 }
 
 export interface Projectile {
@@ -101,7 +137,12 @@ export interface RoomCombat {
   enemies: Combatant[];
   /** Recompensas ocultas que solo se obtienen al usar una bomba en la sala. */
   bombRewards: BombRewardState[];
+  /** Disparos del jugador. */
   projectiles: Projectile[];
+  /** Disparos de enemigos de rango; dañan al jugador, no a otros enemigos. */
+  enemyProjectiles: Projectile[];
+  /** Identificador incremental de los disparos enemigos dentro de la sala. */
+  nextEnemyProjectileId: number;
   /** Milisegundos restantes; puede ser negativo para conservar el exceso entre frames. */
   fireCooldown: number;
 }
@@ -209,6 +250,21 @@ const HIT_INVULNERABILITY_MS = 800;
 /** Exceso de cooldown que se conserva entre frames (≈1 frame a 20 fps). */
 const MAX_FIRE_OVERSHOOT_MS = 50;
 
+const DEFAULT_RANGED_COOLDOWN_MS = 1600;
+const DEFAULT_RANGED_RANGE = 4.5;
+const DEFAULT_RANGED_PROJECTILE_SPEED = 4;
+const DEFAULT_RANGED_RADIUS = 0.14;
+const DEFAULT_SUMMON_COOLDOWN_MS = 4000;
+const DEFAULT_SUMMON_RANGE = 5;
+const DEFAULT_SUMMON_MAX_ALIVE = 3;
+/** Tope defensivo: los invocadores no pueden llenar la sala sin límite. */
+const MAX_ENEMIES_IN_ROOM = 24;
+
+function numberIn(value: unknown, fallback: number, min: number, max: number): number {
+  const parsed = typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+  return Math.min(max, Math.max(min, parsed));
+}
+
 function sanitizeEnemyStats(stats: EnemyStats): EnemyStats {
   const sanitized = { ...stats };
   const spriteFolder = safeSpriteName(stats.spriteFolder);
@@ -217,7 +273,66 @@ function sanitizeEnemyStats(stats: EnemyStats): EnemyStats {
   } else {
     delete sanitized.spriteFolder;
   }
+
+  if (stats.attack) {
+    sanitized.attack = {
+      cooldownMs: numberIn(
+        stats.attack.cooldownMs,
+        DEFAULT_RANGED_COOLDOWN_MS,
+        100,
+        60_000,
+      ),
+      range: numberIn(stats.attack.range, DEFAULT_RANGED_RANGE, 0.5, 20),
+      projectileSpeed: numberIn(
+        stats.attack.projectileSpeed,
+        DEFAULT_RANGED_PROJECTILE_SPEED,
+        0.5,
+        30,
+      ),
+      radius: numberIn(stats.attack.radius, DEFAULT_RANGED_RADIUS, 0.02, 2),
+    };
+  } else {
+    delete sanitized.attack;
+  }
+
+  if (
+    stats.summon &&
+    typeof stats.summon.variant === 'string' &&
+    stats.summon.variant.length > 0 &&
+    stats.summon.variant.length <= 64
+  ) {
+    sanitized.summon = {
+      variant: stats.summon.variant,
+      cooldownMs: numberIn(
+        stats.summon.cooldownMs,
+        DEFAULT_SUMMON_COOLDOWN_MS,
+        250,
+        60_000,
+      ),
+      range: numberIn(stats.summon.range, DEFAULT_SUMMON_RANGE, 0.5, 20),
+      maxAlive: Math.round(
+        numberIn(stats.summon.maxAlive, DEFAULT_SUMMON_MAX_ALIVE, 1, 8),
+      ),
+    };
+  } else {
+    delete sanitized.summon;
+  }
+
+  let behavior: EnemyBehavior =
+    stats.behavior === 'ranged' || stats.behavior === 'summoner' ? stats.behavior : 'melee';
+  if (behavior === 'ranged' && !sanitized.attack) {
+    behavior = 'melee';
+  }
+  if (behavior === 'summoner' && !sanitized.summon) {
+    behavior = 'melee';
+  }
+  sanitized.behavior = behavior;
   return sanitized;
+}
+
+/** Arquetipo efectivo; cualquier valor ausente cae en cuerpo a cuerpo. */
+export function enemyBehavior(stats: EnemyStats): EnemyBehavior {
+  return stats.behavior ?? 'melee';
 }
 
 const ENEMY_STATS: Map<string, EnemyStats> = new Map(
@@ -343,28 +458,50 @@ function isThreat(enemy: Combatant): boolean {
   return enemy.kind !== 'trap';
 }
 
+function createCombatant(
+  id: string,
+  kind: CombatantKind,
+  variant: string,
+  x: number,
+  y: number,
+): Combatant {
+  const stats = getEnemyStats(variant);
+  const behavior = enemyBehavior(stats);
+  return {
+    id,
+    kind,
+    variant,
+    x,
+    y,
+    hp: stats.hp,
+    maxHp: stats.hp,
+    radius: stats.radius,
+    speed: stats.speed,
+    damage: stats.damage,
+    alive: true,
+    behavior,
+    attack: stats.attack ? { ...stats.attack } : undefined,
+    summon: stats.summon ? { ...stats.summon } : undefined,
+    attackCooldownMs:
+      behavior === 'ranged'
+        ? (stats.attack?.cooldownMs ?? DEFAULT_RANGED_COOLDOWN_MS)
+        : undefined,
+    summonCooldownMs:
+      behavior === 'summoner'
+        ? (stats.summon?.cooldownMs ?? DEFAULT_SUMMON_COOLDOWN_MS)
+        : undefined,
+  };
+}
+
 export function createRoomCombat(
   key: string,
   spawns: readonly CombatantSpawn[],
   lockDoors: boolean,
   rewards: readonly BombRewardSpawn[] = [],
 ): RoomCombat {
-  const enemies = spawns.map((spawn) => {
-    const stats = getEnemyStats(spawn.variant);
-    return {
-      id: spawn.id,
-      kind: spawn.kind,
-      variant: spawn.variant,
-      x: spawn.x,
-      y: spawn.y,
-      hp: stats.hp,
-      maxHp: stats.hp,
-      radius: stats.radius,
-      speed: stats.speed,
-      damage: stats.damage,
-      alive: true,
-    };
-  });
+  const enemies = spawns.map((spawn) =>
+    createCombatant(spawn.id, spawn.kind, spawn.variant, spawn.x, spawn.y),
+  );
   const hasThreats = enemies.some(isThreat);
   return {
     key,
@@ -376,6 +513,8 @@ export function createRoomCombat(
     enemies,
     bombRewards: rewards.map((reward) => ({ ...reward, collected: false })),
     projectiles: [],
+    enemyProjectiles: [],
+    nextEnemyProjectileId: 1,
     fireCooldown: 0,
   };
 }
@@ -589,6 +728,23 @@ export function applyIncomingDamage(
   return { damage: result.damage, dead: result.dead };
 }
 
+/** Lado fijo de rodeo por enemigo: evita oscilar a izquierda/derecha. */
+function sidestepSign(id: string): number {
+  let hash = 0;
+  for (let index = 0; index < id.length; index += 1) {
+    hash = (Math.imul(hash, 31) + id.charCodeAt(index)) | 0;
+  }
+  return hash % 2 === 0 ? 1 : -1;
+}
+
+function faceToward(enemy: Combatant, dx: number, dy: number): void {
+  if (dx === 0 && dy === 0) {
+    return;
+  }
+  enemy.facing =
+    Math.abs(dx) >= Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'up' : 'down';
+}
+
 function moveEnemy(
   enemy: Combatant,
   player: Point,
@@ -605,7 +761,10 @@ function moveEnemy(
   if (distance === 0) {
     return;
   }
+  faceToward(enemy, dx, dy);
   const step = Math.min(speed * seconds, distance);
+  const startX = enemy.x;
+  const startY = enemy.y;
   const nextX = enemy.x + (dx / distance) * step;
   if (canStand(nextX, enemy.y, enemy.radius, isWalkable)) {
     enemy.x = nextX;
@@ -614,6 +773,149 @@ function moveEnemy(
   if (canStand(enemy.x, nextY, enemy.radius, isWalkable)) {
     enemy.y = nextY;
   }
+  if (enemy.x !== startX || enemy.y !== startY) {
+    return;
+  }
+
+  // La roca bloquea el camino recto: prueba el lado perpendicular fijo.
+  const unitX = dx / distance;
+  const unitY = dy / distance;
+  const side = sidestepSign(enemy.id);
+  for (const sign of [side, -side]) {
+    const tryX = enemy.x - unitY * step * sign;
+    const tryY = enemy.y + unitX * step * sign;
+    if (canStand(tryX, tryY, enemy.radius, isWalkable)) {
+      enemy.x = tryX;
+      enemy.y = tryY;
+      return;
+    }
+  }
+}
+
+function behaviorOf(enemy: Combatant): EnemyBehavior {
+  // Los jefes y las trampas conservan el cuerpo a cuerpo histórico.
+  if (enemy.kind !== 'enemy') {
+    return 'melee';
+  }
+  return enemy.behavior ?? 'melee';
+}
+
+function enemyProjectileSpeed(attack: EnemyAttackInfo): number {
+  return attack.projectileSpeed ?? DEFAULT_RANGED_PROJECTILE_SPEED;
+}
+
+/** Enemigo de rango: se acerca hasta su alcance y dispara al jugador. */
+function updateRangedEnemy(
+  enemy: Combatant,
+  player: Point,
+  seconds: number,
+  range: number,
+  attack: EnemyAttackInfo,
+  deltaMs: number,
+  combat: RoomCombat,
+  isWalkable: (x: number, y: number) => boolean,
+): void {
+  const dx = player.x - enemy.x;
+  const dy = player.y - enemy.y;
+  const distance = Math.hypot(dx, dy);
+  faceToward(enemy, dx, dy);
+  if (distance > range) {
+    moveEnemy(enemy, player, seconds, isWalkable);
+  }
+
+  const cooldown = Math.max(0, (enemy.attackCooldownMs ?? 0) - deltaMs);
+  enemy.attackCooldownMs = cooldown;
+  if (cooldown > 0 || distance === 0 || distance > range) {
+    return;
+  }
+
+  const speed = enemyProjectileSpeed(attack);
+  const radius = attack.radius ?? DEFAULT_RANGED_RADIUS;
+  const unitX = dx / distance;
+  const unitY = dy / distance;
+  combat.enemyProjectiles.push({
+    id: `${combat.key}:ep${combat.nextEnemyProjectileId}`,
+    x: enemy.x + unitX * (enemy.radius + radius + 0.04),
+    y: enemy.y + unitY * (enemy.radius + radius + 0.04),
+    vx: unitX * speed,
+    vy: unitY * speed,
+    life: (range + 1) / speed,
+    radius,
+    // El impacto se resuelve con `applyIncomingDamage(NORMAL_DAMAGE)`, no con este número.
+    damage: 1,
+  });
+  combat.nextEnemyProjectileId += 1;
+  enemy.attackCooldownMs = attack.cooldownMs ?? DEFAULT_RANGED_COOLDOWN_MS;
+}
+
+const SUMMON_OFFSETS: readonly Point[] = [
+  { x: 1, y: 0 },
+  { x: -1, y: 0 },
+  { x: 0, y: 1 },
+  { x: 0, y: -1 },
+  { x: 0.7, y: 0.7 },
+  { x: -0.7, y: 0.7 },
+  { x: 0.7, y: -0.7 },
+  { x: -0.7, y: -0.7 },
+];
+
+function liveSummons(combat: RoomCombat, variant: string, ignoreId: string): number {
+  let count = 0;
+  for (const enemy of combat.enemies) {
+    if (enemy.id !== ignoreId && enemy.alive && enemy.variant === variant) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
+/** Invocador: se acerca al jugador y crea crías en una celda libre cercana. */
+function updateSummonerEnemy(
+  enemy: Combatant,
+  player: Point,
+  seconds: number,
+  summon: EnemySummonInfo,
+  deltaMs: number,
+  combat: RoomCombat,
+  isWalkable: (x: number, y: number) => boolean,
+): void {
+  const range = summon.range ?? DEFAULT_SUMMON_RANGE;
+  const distance = Math.hypot(player.x - enemy.x, player.y - enemy.y);
+  faceToward(enemy, player.x - enemy.x, player.y - enemy.y);
+  if (distance > range) {
+    moveEnemy(enemy, player, seconds, isWalkable);
+  }
+
+  const cooldown = Math.max(0, (enemy.summonCooldownMs ?? 0) - deltaMs);
+  enemy.summonCooldownMs = cooldown;
+  if (cooldown > 0 || distance > range) {
+    return;
+  }
+  if (combat.enemies.length >= MAX_ENEMIES_IN_ROOM) {
+    return;
+  }
+  if (liveSummons(combat, summon.variant, enemy.id) >= (summon.maxAlive ?? DEFAULT_SUMMON_MAX_ALIVE)) {
+    return;
+  }
+
+  const stats = getEnemyStats(summon.variant);
+  let spot: Point | null = null;
+  for (const offset of SUMMON_OFFSETS) {
+    const x = enemy.x + offset.x;
+    const y = enemy.y + offset.y;
+    if (canStand(x, y, stats.radius, isWalkable)) {
+      spot = { x, y };
+      break;
+    }
+  }
+  if (!spot) {
+    return;
+  }
+
+  combat.enemies.push(
+    createCombatant(`${enemy.id}:m${combat.enemies.length}`, 'enemy', summon.variant, spot.x, spot.y),
+  );
+  enemy.summonCooldownMs = summon.cooldownMs ?? DEFAULT_SUMMON_COOLDOWN_MS;
 }
 
 function liveTallGrassAt(
@@ -684,8 +986,44 @@ export function updateRoomCombat(
 
   let damageTaken = 0;
   let playerDead = false;
-  for (const enemy of combat.enemies) {
+  // Los invocadores añaden combatientes durante el recorrido: solo se actualizan
+  // los que ya existían al empezar el frame para no duplicar su primer movimiento.
+  const enemyCount = combat.enemies.length;
+  for (let index = 0; index < enemyCount; index += 1) {
+    const enemy = combat.enemies[index]!;
     if (!enemy.alive) {
+      continue;
+    }
+    const behavior = behaviorOf(enemy);
+    if (behavior === 'ranged') {
+      const attack = enemy.attack ?? getEnemyStats(enemy.variant).attack ?? {};
+      const range = attack.range ?? DEFAULT_RANGED_RANGE;
+      updateRangedEnemy(
+        enemy,
+        options.player,
+        seconds,
+        range,
+        attack,
+        options.deltaMs,
+        combat,
+        options.isWalkable,
+      );
+      continue;
+    }
+    if (behavior === 'summoner') {
+      const summon = enemy.summon ?? getEnemyStats(enemy.variant).summon;
+      if (!summon) {
+        continue;
+      }
+      updateSummonerEnemy(
+        enemy,
+        options.player,
+        seconds,
+        summon,
+        options.deltaMs,
+        combat,
+        options.isWalkable,
+      );
       continue;
     }
     moveEnemy(enemy, options.player, seconds, options.isWalkable);
@@ -745,6 +1083,31 @@ export function updateRoomCombat(
     write += 1;
   }
   combat.projectiles.length = write;
+
+  // Disparos enemigos: avanzan, mueren con la pared o impactan al jugador.
+  let enemyWrite = 0;
+  for (let read = 0; read < combat.enemyProjectiles.length; read += 1) {
+    const projectile = combat.enemyProjectiles[read]!;
+    projectile.x += projectile.vx * seconds;
+    projectile.y += projectile.vy * seconds;
+    projectile.life -= seconds;
+    if (projectile.life <= 0 || !options.isWalkable(cellOf(projectile.x), cellOf(projectile.y))) {
+      continue;
+    }
+    const distance = Math.hypot(
+      projectile.x - options.player.x,
+      projectile.y - options.player.y,
+    );
+    if (distance <= projectile.radius + PLAYER_RADIUS) {
+      const hit = applyIncomingDamage(run, combat, NORMAL_DAMAGE, options.floor ?? 1);
+      damageTaken += hit.damage;
+      playerDead ||= hit.dead;
+      continue;
+    }
+    combat.enemyProjectiles[enemyWrite] = projectile;
+    enemyWrite += 1;
+  }
+  combat.enemyProjectiles.length = enemyWrite;
 
   // Las trampas pueden seguir vivas y haciendo daño, pero no cuentan para despejar.
   if (combat.enemies.some((enemy) => enemy.alive && isThreat(enemy)) || combat.rewarded) {

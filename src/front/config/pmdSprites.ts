@@ -28,6 +28,19 @@ const DIRECTION_ROWS: Readonly<Record<PmdDirection, number>> = {
 /** Animaciones que se cargan como spritesheets independientes para Pichu. */
 const PLAYER_ANIMATIONS = ['Idle', 'Sleep', 'Walk', 'Hurt', 'Shock', 'Faint'] as const;
 
+/** Enemigos PMD: caminar y desmayarse, siempre en las cuatro cardinales. */
+const ENEMY_ANIMATIONS = ['Walk', 'Faint'] as const;
+
+function animationsForKind(kind: PmdKind): readonly string[] | null {
+  if (kind === 'personajes') {
+    return PLAYER_ANIMATIONS;
+  }
+  if (kind === 'enemigos') {
+    return ENEMY_ANIMATIONS;
+  }
+  return null;
+}
+
 export interface PmdSpecies {
   kind: PmdKind;
   slug: string;
@@ -105,10 +118,18 @@ export function parsePmdAnimationDetails(
   return details;
 }
 
-/** Animación estática: `Idle` si existe; si no, la primera declarada. */
-export function selectPmdAnimation(animations: readonly PmdAnimation[]): PmdAnimation | undefined {
+/**
+ * Animación estática: `Idle` si existe; si no, la primera disponible. El
+ * predicado opcional permite descartar animaciones declaradas sin PNG.
+ */
+export function selectPmdAnimation(
+  animations: readonly PmdAnimation[],
+  available: (animation: PmdAnimation) => boolean = () => true,
+): PmdAnimation | undefined {
   return (
-    animations.find((animation) => animation.name.toLowerCase() === 'idle') ?? animations[0]
+    animations.find(
+      (animation) => animation.name.toLowerCase() === 'idle' && available(animation),
+    ) ?? animations.find(available)
   );
 }
 
@@ -138,11 +159,15 @@ function buildSpecies(): Map<string, PmdSpecies> {
     if (!kind || !slug) {
       continue;
     }
-    const animation = selectPmdAnimation(parsePmdAnimations(raw));
+    const base = `/assets/sprites/${kind}/${slug}`;
+    // Algunas especies solo traen Walk/Faint: se ignora `Idle` si no hay PNG.
+    const animation = selectPmdAnimation(
+      parsePmdAnimations(raw),
+      (candidate) => findAnimationUrl(base, candidate.name) !== null,
+    );
     if (!animation) {
       continue;
     }
-    const base = `/assets/sprites/${kind}/${slug}`;
     const url = findAnimationUrl(base, animation.name);
     if (!url) {
       continue;
@@ -223,11 +248,12 @@ export function loadPmdSprites(scene: Phaser.Scene): void {
       frameWidth: species.animation.frameWidth,
       frameHeight: species.animation.frameHeight,
     });
-    if (species.kind !== 'personajes') {
+    const animationNames = animationsForKind(species.kind);
+    if (!animationNames) {
       continue;
     }
     const base = `/assets/sprites/${species.kind}/${species.slug}`;
-    for (const name of PLAYER_ANIMATIONS) {
+    for (const name of animationNames) {
       const details = species.animations.get(name.toLowerCase());
       const url = findAnimationUrl(base, details?.name ?? name);
       if (!details || !url) {
@@ -249,16 +275,18 @@ function ticksToMs(ticks: number): number {
 }
 
 /**
- * Registra las animaciones de los personajes jugables. Usa las filas cardinales
- * de cada hoja (0=abajo, 2=izquierda, 4=arriba, 6=derecha) y las duraciones del
- * `AnimData.xml`, para que la velocidad sea la de PMD sin tocar la lógica de juego.
+ * Registra las animaciones PMD. Los personajes usan sus animaciones de jugador;
+ * los enemigos registran Walk y Faint en las cuatro cardinales. Las filas de cada
+ * hoja son 0=abajo, 2=derecha, 4=arriba y 6=izquierda y las duraciones vienen de
+ * `AnimData.xml`, para conservar la velocidad original sin tocar la lógica.
  */
 export function createPmdAnimations(scene: Phaser.Scene): void {
   for (const species of SPECIES.values()) {
-    if (species.kind !== 'personajes') {
+    const animationNames = animationsForKind(species.kind);
+    if (!animationNames) {
       continue;
     }
-    for (const name of PLAYER_ANIMATIONS) {
+    for (const name of animationNames) {
       const details = species.animations.get(name.toLowerCase());
       if (!details) {
         continue;
@@ -292,7 +320,12 @@ export function createPmdAnimations(scene: Phaser.Scene): void {
           repeat: loop ? -1 : 0,
         });
       };
-      if (name === 'Walk' || name === 'Hurt' || name === 'Shock') {
+      const directional =
+        species.kind === 'enemigos' ||
+        name === 'Walk' ||
+        name === 'Hurt' ||
+        name === 'Shock';
+      if (directional) {
         for (const direction of PMD_DIRECTIONS) {
           register(name, DIRECTION_ROWS[direction], name === 'Walk', direction);
         }

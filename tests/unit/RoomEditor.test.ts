@@ -95,10 +95,10 @@ function doorTemplate(): RoomTemplate {
 describe('RoomEditor (Fase 3)', () => {
   it('pinta suelo y entidades con la variante seleccionada', () => {
     let editor = state();
-    editor = { ...editor, layer: 'enemy:slime-l2' };
+    editor = { ...editor, layer: 'enemy:makuhita' };
     editor = paintCell(editor, 3, 2);
     const enemy = editor.template.entities.find((entity) => entity.x === 3 && entity.y === 2);
-    expect(enemy).toMatchObject({ kind: 'fixed', type: 'enemy', variant: 'slime-l2' });
+    expect(enemy).toMatchObject({ kind: 'fixed', type: 'enemy', variant: 'makuhita' });
     expect(editor.template.grid[2]?.[3]).toBe('.');
 
     editor = { ...editor, layer: 'reward:heart' };
