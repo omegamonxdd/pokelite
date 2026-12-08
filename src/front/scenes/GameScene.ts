@@ -113,6 +113,8 @@ const PLAYER_RADIUS = 10;
 const PLAYER_HITBOX = { width: 23, height: 28 };
 /** Alto del frame PMD de Pichu dentro de la sala (32×48 nativo), al doble que antes. */
 const PLAYER_SPRITE_SIZE = 56;
+/** Los enemigos se dibujan un 75% más grandes que su radio de colisión. */
+const ENEMY_VISUAL_SCALE = 1.75;
 /** Tras este tiempo quieto, Pichu se tumba a dormir. */
 const PLAYER_SLEEP_AFTER_MS = 2500;
 /** Mecha de la bomba: se planta al pulsar y detona pasados dos segundos. */
@@ -1027,23 +1029,26 @@ export class GameScene extends Phaser.Scene {
         continue;
       }
       const center = cellCenter(this.view, enemy);
-      const radius = Math.max(4, enemy.radius * this.view.tileSize);
+      const visualScale = enemy.kind === 'enemy' ? ENEMY_VISUAL_SCALE : 1;
+      const radius = Math.max(4, enemy.radius * this.view.tileSize * visualScale);
       const spriteInfo = this.combatSpriteInfo(enemy);
       let hasSprite = false;
       if (spriteInfo) {
         const sprite =
           this.combatSprites.get(enemy.id) ??
           this.add.sprite(0, 0, spriteInfo.textureKey).setDepth(4);
-        sprite
-          .setTexture(spriteInfo.textureKey)
-          .setPosition(center.x, center.y)
-          .setVisible(true);
+        // `setTexture` reinicia el frame al 0; solo se cambia si la textura difiere
+        // para no congelar la animación de Walk en cada redibujado.
+        if (sprite.texture.key !== spriteInfo.textureKey) {
+          sprite.setTexture(spriteInfo.textureKey);
+        }
+        sprite.setPosition(center.x, center.y).setVisible(true);
         fitPmdImage(sprite, radius * 2);
         if (spriteInfo.animKey) {
-          if (sprite.anims.currentAnim?.key !== spriteInfo.animKey) {
+          if (sprite.anims.currentAnim?.key !== spriteInfo.animKey || !sprite.anims.isPlaying) {
             sprite.play(spriteInfo.animKey);
           }
-        } else {
+        } else if (sprite.anims.isPlaying) {
           sprite.anims.stop();
           sprite.setFrame(0);
         }
@@ -1214,7 +1219,7 @@ export class GameScene extends Phaser.Scene {
       return;
     }
     const center = cellCenter(this.view, enemy);
-    const radius = Math.max(4, enemy.radius * this.view.tileSize);
+    const radius = Math.max(4, enemy.radius * this.view.tileSize * ENEMY_VISUAL_SCALE);
     const sprite = this.add.sprite(center.x, center.y, textureKey).setDepth(4);
     fitPmdImage(sprite, radius * 2);
     sprite.play(animKey);
