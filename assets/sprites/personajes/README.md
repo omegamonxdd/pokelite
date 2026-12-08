@@ -8,17 +8,24 @@ Convenio por especie:
 ```text
 personajes/<slug>/
   AnimData.xml
-  <Anim>-Anim.png
-  <Anim>-Offsets.png
-  <Anim>-Shadow.png
+  Idle-Anim.png
+  Sleep-Anim.png
+  Walk-Anim.png
+  Hurt-Anim.png
+  Shock-Anim.png
+  Faint-Anim.png
 ```
 
 - `<slug>` es un nombre seguro: minúsculas, números y guiones simples
   (`eevee`, `pikachu`, `bulbasaur`, `charmander`).
 - `AnimData.xml` declara `FrameWidth`, `FrameHeight` y `Duration` de cada
   animación.
-- La capa `-Anim` es la única que se usa en esta entrega; `-Offsets` y
-  `-Shadow` se conservan para una fase posterior.
+- Solo se conservan las capas `-Anim` que usa el jugador. Las animaciones
+  declaradas sin PNG se ignoran; las capas `-Offsets` y `-Shadow` no se usan y
+  se han retirado para no empaquetar archivos muertos.
+- No anides copias completas de PMD dentro de `personajes/`: Vite empaqueta
+  cualquier `*-Anim.png` que encuentre un nivel por debajo, aunque su carpeta no
+  sea un slug válido.
 
 Ejemplo de origen:
 
