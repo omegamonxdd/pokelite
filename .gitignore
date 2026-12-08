@@ -8,3 +8,7 @@ Thumbs.db
 
 # Herramienta local de edición de salas: nunca se publica.
 /editor/
+
+# Herramientas locales del asistente: no se publican.
+/.opencode/
+
