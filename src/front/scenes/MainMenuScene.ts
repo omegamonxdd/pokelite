@@ -31,7 +31,7 @@ export class MainMenuScene extends Phaser.Scene {
 
   create(): void {
     drawRoom(this);
-    createLogo(this, 30, 'POKEISAAC', 40);
+    createLogo(this, 30, 'POKELITE', 40);
 
     const saved = this.slotService.read(this.slot);
     const hasPendingRun = hasResumableRun(saved);

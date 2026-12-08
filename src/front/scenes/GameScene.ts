@@ -310,9 +310,9 @@ export class GameScene extends Phaser.Scene {
     this.dynamicLayer = this.add.graphics().setDepth(3);
     if (import.meta.env.DEV) {
       Object.assign(globalThis, {
-        __pokeisaacDisplayChildren: () => this.children.list.length,
-        __pokeisaacHudRedraws: () => this.hudView.redrawCount(),
-        __pokeisaacMapStats: () => ({
+        __pokeliteDisplayChildren: () => this.children.list.length,
+        __pokeliteHudRedraws: () => this.hudView.redrawCount(),
+        __pokeliteMapStats: () => ({
           rebuilds: this.minimapRebuilds,
           refreshes: this.mapRefreshes,
         }),
@@ -515,7 +515,7 @@ export class GameScene extends Phaser.Scene {
       }
     }
 
-    // Pedestales colocados desde el editor: cada entidad elige un objeto con
+    // Pedestales colocados desde la plantilla: cada entidad elige un objeto con
     // una seed propia y respeta la regla de no repetir objetos en la run.
     for (const entity of this.view.entities) {
       if (!this.isPlacedPedestal(entity)) {
@@ -2016,7 +2016,7 @@ export class GameScene extends Phaser.Scene {
     this.saveRun();
   }
 
-  /** Recoge un pedestal colocado desde el editor al pasar por encima. */
+  /** Recoge un pedestal colocado en la plantilla al pasar por encima. */
   private collectPlacedPedestals(): void {
     if (!this.player) {
       return;

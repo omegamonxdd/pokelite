@@ -1,23 +1,20 @@
 # Sprites PMD — jefes
 
-Procedencia: **PMD Collab (copia manual)**. El usuario copia cada carpeta de
-especie desde su colección local; el juego no descarga nada.
+Procedencia: **PMD Collab / SpriteCollab** (<https://sprites.pmdcollab.org>).
+Cada carpeta de especie se copia manualmente; el juego no descarga nada.
 
 Convenio por especie:
 
 ```text
 jefes/<slug>/
   AnimData.xml
-  <Anim>-Anim.png
-  <Anim>-Offsets.png
-  <Anim>-Shadow.png
+  Walk-Anim.png
+  Faint-Anim.png
 ```
 
 - `<slug>` es un nombre seguro: minúsculas, números y guiones simples.
-- `AnimData.xml` declara `FrameWidth`, `FrameHeight` y `Duration` de cada
-  animación.
-- La capa `-Anim` es la única que se usa en esta entrega; `-Offsets` y
-  `-Shadow` se conservan para una fase posterior.
+- Solo se usan las capas `-Anim`; las capas `-Offsets` y `-Shadow` no se incluyen.
+- Las animaciones declaradas sin `-Anim.png` se ignoran.
 
 Los jefes derivan su carpeta de `sprite.species` / `sprite.forms`:
 
@@ -29,9 +26,3 @@ Los jefes derivan su carpeta de `sprite.species` / `sprite.forms`:
 
 Si falta la carpeta, se mantiene el círculo de color sin textura rota ni
 petición extra.
-
-Ejemplo de origen:
-
-```text
-C:\Users\omegamon\Desktop\Pichu_Sprites
-```

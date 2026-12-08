@@ -10,9 +10,9 @@ export interface SaveSlot {
 }
 
 const SLOT_KEYS = [
-  'pokeisaac.slot.1',
-  'pokeisaac.slot.2',
-  'pokeisaac.slot.3',
+  'pokelite.slot.1',
+  'pokelite.slot.2',
+  'pokelite.slot.3',
 ] as const;
 
 /** Tres ranuras independientes, construidas sobre SaveService. */

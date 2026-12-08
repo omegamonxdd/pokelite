@@ -37,10 +37,10 @@ Solo se listan nombres; los valores concretos viven en `content/` y no se fijan 
 
 | Clave de `localStorage` | Contenido | Archivo |
 | --- | --- | --- |
-| `pokeisaac.slot.1`, `pokeisaac.slot.2`, `pokeisaac.slot.3` (respaldo `pokeisaac.save`) | Run en curso serializada. | `src/back/services/SaveSlotService.ts`, `src/back/core/save/RunSave.ts` |
-| `pokeisaac.settings` | Cámara activa, HUD de hallazgos, audio y HUD de objetos. | `src/back/services/SettingsService.ts` |
-| `pokeisaac.unlocks` | Logros, objetos, personajes y marcas de jefes finales. Los objetos base no cuentan. | `src/back/services/UnlockProgressService.ts`, `src/back/core/progress/RunMarks.ts` |
-| `pokeisaac.winStreak` | Victorias consecutivas. | `src/back/services/WinStreakService.ts` |
+| `pokelite.slot.1`, `pokelite.slot.2`, `pokelite.slot.3` (respaldo `pokelite.save`) | Run en curso serializada. | `src/back/services/SaveSlotService.ts`, `src/back/core/save/RunSave.ts` |
+| `pokelite.settings` | Cámara activa, HUD de hallazgos, audio y HUD de objetos. | `src/back/services/SettingsService.ts` |
+| `pokelite.unlocks` | Logros, objetos, personajes y marcas de jefes finales. Los objetos base no cuentan. | `src/back/services/UnlockProgressService.ts`, `src/back/core/progress/RunMarks.ts` |
+| `pokelite.winStreak` | Victorias consecutivas. | `src/back/services/WinStreakService.ts` |
 
 `RunSave` guarda seed, personaje, piso, sala, salas visitadas, vida, stats, inventario, botín, jefes usados, pedestales, rocas, hierba cortada, secretos, tiempo y puntuación de la run. `CONTINUAR` solo se habilita con un `runState` serializado; los pisos se regeneran desde la seed. Al morir o ganar se limpia la ranura, y la partida no se guarda frame a frame.
 
@@ -60,6 +60,6 @@ En menús: flechas para navegar, ENTER o ESPACIO para confirmar y ESC para volve
 
 ## Pendientes no implementados
 
-- Los jefes finales `pradera-guardian`, `sotobosque-guardian` y `pokeisaac-final` solo existen como marcas previstas en `src/back/core/progress/RunMarks.ts`; no están en `content/enemies/enemies.json`.
+- Los jefes finales `pradera-guardian`, `sotobosque-guardian` y `pokelite-final` solo existen como marcas previstas en `src/back/core/progress/RunMarks.ts`; no están en `content/enemies/enemies.json`.
 - `character.test` y `character.shadow` figuran en el catálogo de desbloqueos de `src/back/services/UnlockProgressService.ts`, pero `content/characters/characters.json` solo contiene a Pichu.
 - `trinket` está reservado y siempre es nulo: el sistema de trinkets no existe.

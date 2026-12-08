@@ -8,7 +8,7 @@ export interface FinalBossMark {
 export const FINAL_BOSS_MARKS: readonly FinalBossMark[] = [
   { id: 'mark.pradera', boss: 'pradera-guardian', label: 'Guardiana de la Pradera' },
   { id: 'mark.sotobosque', boss: 'sotobosque-guardian', label: 'Guardiana del Sotobosque' },
-  { id: 'mark.pokeisaac', boss: 'pokeisaac-final', label: 'Poke Isaac' },
+  { id: 'mark.pokelite', boss: 'pokelite-final', label: 'Pokelite' },
 ];
 
 /** Busca la marca asociada a un jefe, todavía no presente en el contenido actual. */

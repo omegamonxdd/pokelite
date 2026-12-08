@@ -68,7 +68,7 @@ function edgeLength(direction: DoorDirection, size: RoomSize): number {
 /** Comprueba que todas las puertas permitidas sean alcanzables entre sí por suelo. */
 export function validateRoomTemplate(input: RoomTemplate): RoomValidationResult {
   // El bloqueo es un estado derivado: validar una plantilla cruda debe dar el
-  // mismo resultado que validarla después de editarla en el editor.
+  // mismo resultado que validar una plantilla ya normalizada.
   const template = refreshDoorBlocks(cloneTemplate(input));
   const errors: RoomValidationError[] = [];
   const add = (
@@ -271,7 +271,8 @@ export function validateRoomTemplate(input: RoomTemplate): RoomValidationResult 
     }
   }
 
-  // El editor valida la plantilla original; el juego usa la vista expandida.
+  // Se valida la plantilla original y también la vista expandida; el juego usa
+  // la expandida.
   // Validar también esa rejilla evita que la repetición reintroduzca muros o
   // deje puertas aisladas en las salas multi-celda.
   if (gridValid && errors.length === 0) {

@@ -33,7 +33,6 @@ export class BootScene extends Phaser.Scene {
   async create(): Promise<void> {
     createPmdAnimations(this);
     await buildAllFontAtlases();
-    const playtest = new URLSearchParams(window.location.search).get('playtest') === '1';
-    this.scene.start(playtest ? SCENE_KEYS.Playtest : SCENE_KEYS.Title);
+    this.scene.start(SCENE_KEYS.Title);
   }
 }

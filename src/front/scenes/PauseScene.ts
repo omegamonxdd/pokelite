@@ -206,7 +206,7 @@ export class PauseScene extends Phaser.Scene {
       `PERSONAJE ${this.runData.character}`,
       `PISO ${floorTitle(this.runData.floor)}`,
       `SALA ${this.runData.room}/${this.runData.roomCount}`,
-      `MODO ${hard ? 'HARD' : 'NORMAL'}${this.runData.mode === 'playtest' ? ' PRUEBA' : ''}`,
+      `MODO ${hard ? 'HARD' : 'NORMAL'}`,
       `FOUND HUD ${settings.foundHud ? 'ON' : 'OFF'}`,
       `CAM ${settings.activeCam ? 'ON' : 'OFF'}`,
       `RACHA ${new WinStreakService().get()}`,

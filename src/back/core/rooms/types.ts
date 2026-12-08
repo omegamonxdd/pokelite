@@ -12,7 +12,7 @@ export type RoomType =
   | 'arcade';
 
 /**
- * Las formas del editor. Sus tamaños fijos viven en `roomShapes.ts`
+ * Las formas de sala. Sus tamaños fijos viven en `roomShapes.ts`
  * (`ROOM_SHAPE_SPECS`); el grid de la plantilla ya no define el hueco.
  * Las formas multi-celda comparten un único muro en la costura:
  * `2x1` = 29x9, `1x2` = 15x17, `2x2`/`L` = 29x17.

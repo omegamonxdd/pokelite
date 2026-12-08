@@ -1,7 +1,8 @@
 # Sprites PMD — personajes
 
-Procedencia: **PMD Collab (copia manual)**. El usuario copia cada carpeta de
-especie desde su colección local; el juego no descarga nada.
+Procedencia: **PMD Collab / SpriteCollab** (<https://sprites.pmdcollab.org>).
+Cada carpeta de especie se copia manualmente desde la colección; el juego no
+descarga nada en runtime.
 
 Convenio por especie:
 
@@ -27,11 +28,8 @@ personajes/<slug>/
   cualquier `*-Anim.png` que encuentre un nivel por debajo, aunque su carpeta no
   sea un slug válido.
 
-Ejemplo de origen:
-
-```text
-C:\Users\omegamon\Desktop\Pichu_Sprites
-```
+Ejemplo de origen: cualquier exportación de PMDCollab con `AnimData.xml` y las
+capas `-Anim` de cada animación.
 
 Si falta la carpeta o una animación, se mantiene el retrato de reserva sin
 textura rota ni petición extra.

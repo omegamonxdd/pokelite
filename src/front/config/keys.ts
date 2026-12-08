@@ -10,5 +10,4 @@ export const SCENE_KEYS = {
   Death: 'DeathScene',
   Victory: 'VictoryScene',
   Map: 'MapScene',
-  Playtest: 'PlaytestScene',
 } as const;

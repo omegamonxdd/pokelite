@@ -48,10 +48,10 @@ describe('UnlockProgressService', () => {
 
   it('ignora IDs desconocidos y datos corruptos', () => {
     const storage = memoryStorage();
-    storage.setItem('pokeisaac.unlocks', '{"roto":true}');
+    storage.setItem('pokelite.unlocks', '{"roto":true}');
     expect(new UnlockProgressService(storage, catalog).getPercentage()).toBe(0);
 
-    storage.setItem('pokeisaac.unlocks', JSON.stringify(['a', 'inexistente']));
+    storage.setItem('pokelite.unlocks', JSON.stringify(['a', 'inexistente']));
     const service = new UnlockProgressService(storage, catalog);
     expect(service.getUnlockedIds()).toEqual(['a']);
     expect(service.getPercentage()).toBe(25);
@@ -83,7 +83,7 @@ describe('UnlockProgressService', () => {
 
   it('ignora los objetos base aunque aparezcan en el catálogo y en storage', () => {
     const storage = memoryStorage();
-    storage.setItem('pokeisaac.unlocks', JSON.stringify([...BASE_UNLOCK_IDS, 'a']));
+    storage.setItem('pokelite.unlocks', JSON.stringify([...BASE_UNLOCK_IDS, 'a']));
     const withBaseEntries: readonly UnlockEntry[] = [
       ...BASE_UNLOCK_IDS.map((id) => ({ id, type: 'objeto' as const, label: id })),
       ...catalog,

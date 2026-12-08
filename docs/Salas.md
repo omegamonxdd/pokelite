@@ -39,7 +39,7 @@ Una sala nace como plantilla JSON, se valida al construir la librería, se insta
 | `corridor` | 5x14 |
 | `small` | 5x7 |
 
-La forma `L` recorta su cuadrante inferior derecho; es el único muro interior permitido. Las plantillas multicelda pueden guardarse en el bloque base o ya expandidas, pero el editor guarda el tamaño completo.
+La forma `L` recorta su cuadrante inferior derecho; es el único muro interior permitido. Las plantillas multicelda pueden guardarse en el bloque base o ya expandidas, pero el formato canónico guarda el tamaño completo.
 
 ## Invariantes de validación
 
@@ -57,21 +57,21 @@ La forma `L` recorta su cuadrante inferior derecho; es el único muro interior p
 1. Copiar `content/rooms/normal-01.json` a `content/rooms/<id>.json` y asignar un `id` único.
 2. Elegir `shape` y `size` exactos en `src/back/core/rooms/roomShapes.ts`, y escribir `grid` y `doors` coherentes con esa forma.
 3. Añadir entidades `fixed` o `random`. `playerSpawn` solo se usa en plantillas `start`; ajustar `weight`, `lockDoors` y `activeCharges` si hace falta.
-4. Validar con `importTemplate` (`src/back/core/rooms/importTemplate.ts`) o abrir el editor. El glob incluye el archivo automáticamente; no hay que registrarlo.
+4. Validar con `importTemplate` (`src/back/core/rooms/importTemplate.ts`) o con `validateRoomTemplate`. El glob incluye el archivo automáticamente; no hay que registrarlo.
 
 `RoomLibrary.query` excluye las plantillas `start` de la selección aleatoria salvo que se pida explícitamente ese tipo, así que la sala inicial no sale por sorteo. Todos los pisos usan la misma plantilla `content/rooms/start-01.json`; el color por piso queda pendiente de aplicar desde el tema.
 
-Las recompensas `random` se resuelven con la seed de la sala al instanciarla, así que la vista muestra ya la variante concreta (corazón, moneda, bomba, llave, cofre, carta o pedestal) en lugar de un signo de interrogación. El marcador aleatorio del editor usa el grupo `object` y sortea entre todas las variantes del catálogo de objetos, incluido el pedestal.
+Las recompensas `random` se resuelven con la seed de la sala al instanciarla, así que la vista muestra ya la variante concreta (corazón, moneda, bomba, llave, cofre, carta o pedestal) en lugar de un signo de interrogación. El marcador aleatorio usa el grupo `object` y sortea entre todas las variantes del catálogo de objetos, incluido el pedestal.
 
 ## Pools por pareja de pisos
 
 La run completa tiene seis pisos. Las plantillas se agrupan por parejas mediante `roomPoolForFloor` (`src/back/core/dungeon/types.ts`): los pisos 1-2 comparten la pool 1, los 3-4 la pool 2 y los 5-6 la pool 3. Una sala marcada con `floor: 2` también puede aparecer en el piso 1, y lo mismo ocurre en las otras parejas.
 
-`RoomLibrary.query` compara la pool del filtro con la de la plantilla, y `pickRoomTemplate` relaja tipo y forma dentro de esa misma pool. En cada nivel de búsqueda se prueba primero la pool de la pareja y después el catálogo completo, de modo que una pool incompleta (por ejemplo, sin jefe propio) sigue generando pisos jugables. El editor acepta `floor` de 1 a 6 y guarda la sala en la pool correspondiente.
+`RoomLibrary.query` compara la pool del filtro con la de la plantilla, y `pickRoomTemplate` relaja tipo y forma dentro de esa misma pool. En cada nivel de búsqueda se prueba primero la pool de la pareja y después el catálogo completo, de modo que una pool incompleta (por ejemplo, sin jefe propio) sigue generando pisos jugables. Cada plantilla declara su `floor` de 1 a 6 y vive en la pool correspondiente.
 
 ## Enemigos y arquetipos
 
-El catálogo `content/enemies/enemies.json` alimenta a la vez el combate y la paleta del editor. Cada entrada declara `hp`, `speed`, `radius`, `damage`, `color` y, opcionalmente, `behavior`:
+El catálogo `content/enemies/enemies.json` alimenta a la vez el combate y las capas de contenido. Cada entrada declara `hp`, `speed`, `radius`, `damage`, `color` y, opcionalmente, `behavior`:
 
 - `melee` (por defecto): persigue al jugador y daña por contacto.
 - `ranged`: se acerca hasta `attack.range` y dispara proyectiles con `attack.cooldownMs`.
@@ -90,22 +90,19 @@ Las secretas usan el mismo sistema que cualquier sala: son `DungeonRoom` reales 
 3. `revealSecretRoom` añade la puerta a los dos extremos del grafo, limpia `hidden` y recalcula `connections`/`connectionRoutes` con el filtro de ranuras de cada plantilla.
 4. `GameScene` reconstruye las vistas del padre y de la secreta para que la puerta quede abierta y se pueda entrar.
 
-Las plantillas secretas incluidas son `content/rooms/secret-pradera-01.json`, `secret-sotobosque-01.json` y `secret-editor-01.json`. Las dos primeras son layouts provisionales con tres recompensas `coin`; la tercera se creó con el editor y usa el mismo sistema de plantillas. Si el piso no encuentra una plantilla de tipo `secret`, el fallback de `pickRoomTemplate` usa una normal; la sala sigue siendo revelable por bomba.
+Las plantillas secretas incluidas son `content/rooms/secret-pradera-01.json`, `secret-sotobosque-01.json` y `secret-cueva-01.json`. Las dos primeras son layouts provisionales con tres recompensas `coin`; la tercera combina rocas, cofres y recompensas aleatorias. Si el piso no encuentra una plantilla de tipo `secret`, el fallback de `pickRoomTemplate` usa una normal; la sala sigue siendo revelable por bomba.
 
-## Editor de salas
+## Añadir o editar una sala
 
-El editor es una página de Vite independiente del juego. Se abre en `/editor.html` con `npm run dev`.
+Las plantillas son JSON puro en `content/rooms/`; el repositorio no incluye herramienta de edición. Para autoría local existe una carpeta `editor/` ignorada por git: no se publica y solo sirve para generar los JSON que después se suben.
 
-- `tools/editor/editorState.ts` concentra el estado, undo/redo, importación y `exportTemplate`.
-- `tools/editor/main.ts` dibuja la interfaz, pinta grid, puertas y entidades, y conecta guardado y playtest.
-- La paleta se agrupa en Suelo, Obstáculos, Trampas, Enemigos, Objetos y Aparición. La lista de enemigos se genera desde `content/enemies/enemies.json`; no hay capas de Muro ni Hueco: los muros solo existen en el borde y los obstáculos internos se pintan con roca, hierba alta o trampas. Una sala importada que ya tenga `pit` sigue cargando, pero esa capa ya no se ofrece.
-- Objetos incluye corazón rojo, corazón azul, moneda, bomba, llave, cofre, carta, pedestal de objeto y un marcador aleatorio que sortea entre todos ellos (incluido el propio pedestal) al cargar la sala.
-- Los pedestales colocados resuelven su objeto con una seed derivada de la sala y del id de la entidad, respetan la regla de no repetición por run y se recogen al pasar por encima.
-- El editor arranca con una identidad nueva (`sala-…`) para no sobrescribir `normal-01.json`; para editar una sala existente se usa `Importar JSON`. `Nueva sala` parte de un grid vacío con puertas canónicas.
-- `Guardar en content/rooms` envía `POST /__room-editor/save`; el endpoint está en `vite.config.ts`, escribe en `content/rooms/<archivo>.json` y rechaza ids repetidos. El nombre se normaliza a minúsculas y guiones. Solo existe en desarrollo y no se publica en `dist/`.
-- También se puede importar o exportar JSON y descargar el archivo localmente.
-- La validación es en vivo: con errores, guardar y playtest quedan deshabilitados.
-- `Playtest` guarda la plantilla en `localStorage` (`pokeisaac.playtest.template`) y abre `PlaytestScene` con `?playtest=1`. `BootScene` detecta el parámetro y salta los menús.
+- El glob de `bundledRooms.ts` incluye cualquier `*.json` de la carpeta; no hay registro que actualizar.
+- `npm test` carga todas las plantillas con `loadBundledRoomLibrary`, así que un borde abierto, una puerta fuera de su ranura o un muro interno rompen la suite.
+- Para una sala nueva, parte de una plantilla existente del mismo tipo y forma: `size` debe coincidir con `roomShapeSpec(shape)` y las puertas con sus ranuras canónicas.
+- Los muros solo existen en el borde; los obstáculos internos se pintan con roca, hierba alta o trampas. Una plantilla que ya tenga `pit` sigue cargando.
+- Las entidades disponibles se declaran en `src/back/core/rooms/types.ts`: aparición, roca, hierba alta, trampa, recompensas fijas o aleatorias, pedestal y enemigos del catálogo.
+- Los pedestales resuelven su objeto con una seed derivada de la sala y del id de la entidad, respetan la regla de no repetición por run y se recogen al pasar por encima.
+- La validación de una plantilla suelta se puede forzar con `validateRoomTemplate` (`src/back/core/rooms/validateRoomTemplate.ts`).
 
 ## Nota conocida
 

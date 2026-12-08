@@ -10,7 +10,6 @@ import { PauseScene } from '@front/scenes/PauseScene';
 import { DeathScene } from '@front/scenes/DeathScene';
 import { VictoryScene } from '@front/scenes/VictoryScene';
 import { MapScene } from '@front/scenes/MapScene';
-import { PlaytestScene } from '@front/scenes/PlaytestScene';
 import { GAME_HEIGHT, GAME_WIDTH } from '@back/config/constants';
 
 export const gameConfig: Phaser.Types.Core.GameConfig = {
@@ -38,6 +37,5 @@ export const gameConfig: Phaser.Types.Core.GameConfig = {
     DeathScene,
     VictoryScene,
     MapScene,
-    PlaytestScene,
   ],
 };

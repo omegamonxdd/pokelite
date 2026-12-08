@@ -27,13 +27,13 @@ describe('SaveService', () => {
 
   it('devuelve false con JSON corrupto', () => {
     const storage = memoryStorage();
-    storage.setItem('pokeisaac.save', '{ roto');
+    storage.setItem('pokelite.save', '{ roto');
     expect(new SaveService(storage).hasSave()).toBe(false);
   });
 
   it('devuelve false con una versión de guardado desconocida', () => {
     const storage = memoryStorage();
-    storage.setItem('pokeisaac.save', JSON.stringify({ version: 99 }));
+    storage.setItem('pokelite.save', JSON.stringify({ version: 99 }));
     expect(new SaveService(storage).hasSave()).toBe(false);
   });
 

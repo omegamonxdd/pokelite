@@ -1,6 +1,6 @@
 ---
 name: pokemon-roguelite-art
-description: "Genera sprites e interfaz de pixel art 16 bits para un roguelite protagonizado exclusivamente por Pokémon y objetos (sin entrenadores humanos): criaturas 32/48/64 px, spritesheets de 5 fotogramas, ítems 24/32 px y UI estilo Pokémon, con Python y Pillow. Úsala cuando pidan sprites, animaciones, objetos o interfaz para Pokeisaac."
+description: "Genera sprites e interfaz de pixel art 16 bits para un roguelite protagonizado exclusivamente por Pokémon y objetos (sin entrenadores humanos): criaturas 32/48/64 px, spritesheets de 5 fotogramas, ítems 24/32 px y UI estilo Pokémon, con Python y Pillow. Úsala cuando pidan sprites, animaciones, objetos o interfaz para Pokelite."
 ---
 
 # Pokémon Roguelite Art

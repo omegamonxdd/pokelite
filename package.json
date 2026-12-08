@@ -1,10 +1,11 @@
 {
-  "name": "pokeisaac",
+  "name": "pokelite",
   "version": "0.1.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "editor": "vite --config editor/vite.config.ts",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",

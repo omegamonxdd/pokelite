@@ -10,11 +10,7 @@ import {
 } from '@back/core/rooms/roomShapes';
 import type { DoorDirection, RoomShape, RoomSize, RoomTemplate } from '@back/core/rooms/types';
 import { validateRoomTemplate } from '@back/core/rooms/validateRoomTemplate';
-import {
-  ROOM_SHAPES,
-  applyShape,
-  createEditorState,
-} from '@tools/editor/editorState';
+import { reshapeTemplate, withCanonicalDoors } from '../helpers/roomShapeTemplates';
 
 const normalTemplate = normal as unknown as RoomTemplate;
 
@@ -32,7 +28,7 @@ const SIZES: Record<RoomShape, RoomSize> = {
 
 /** Toda forma nace con sus ranuras canónicas: nunca hay puertas ausentes. */
 function withDoors(template: RoomTemplate): RoomTemplate {
-  return createEditorState(template).template;
+  return withCanonicalDoors(template);
 }
 
 function borderCell(direction: DoorDirection, index: number, size: RoomSize) {
@@ -48,9 +44,9 @@ function borderCell(direction: DoorDirection, index: number, size: RoomSize) {
   }
 }
 
-describe('Formas de sala del editor', () => {
+describe('Formas de sala', () => {
   it('ofrece nueve formas con etiquetas legibles en español', () => {
-    expect(ROOM_SHAPES.map((shape) => shape.id)).toEqual([
+    expect(ROOM_SHAPE_SPECS.map((shape) => shape.id)).toEqual([
       '1x1',
       '2x2',
       'L',
@@ -61,15 +57,15 @@ describe('Formas de sala del editor', () => {
       'corridor',
       'small',
     ]);
-    expect(ROOM_SHAPES.find((shape) => shape.id === 'corridor')?.label).toBe('Pasillo');
-    expect(ROOM_SHAPES.find((shape) => shape.id === 'small')?.label).toBe('Sala pequeña');
-    expect(ROOM_SHAPES.find((shape) => shape.id === '2x1')?.label).toBe('Lineal H (2x1)');
-    expect(ROOM_SHAPES.find((shape) => shape.id === '1x2')?.label).toBe('Lineal V (1x2)');
-    expect(ROOM_SHAPES.find((shape) => shape.id === 'thinH')?.label).toBe('Linea fina H');
-    expect(ROOM_SHAPES.find((shape) => shape.id === 'thinV')?.label).toBe('Linea fina V');
+    expect(ROOM_SHAPE_SPECS.find((shape) => shape.id === 'corridor')?.label).toBe('Pasillo');
+    expect(ROOM_SHAPE_SPECS.find((shape) => shape.id === 'small')?.label).toBe('Sala pequeña');
+    expect(ROOM_SHAPE_SPECS.find((shape) => shape.id === '2x1')?.label).toBe('Lineal H (2x1)');
+    expect(ROOM_SHAPE_SPECS.find((shape) => shape.id === '1x2')?.label).toBe('Lineal V (1x2)');
+    expect(ROOM_SHAPE_SPECS.find((shape) => shape.id === 'thinH')?.label).toBe('Linea fina H');
+    expect(ROOM_SHAPE_SPECS.find((shape) => shape.id === 'thinV')?.label).toBe('Linea fina V');
   });
 
-  it.each(ROOM_SHAPE_SPECS)('$id usa el mismo tamaño fijo en core y editor', ({ id, size }) => {
+  it.each(ROOM_SHAPE_SPECS)('$id usa el mismo tamaño fijo en core', ({ id, size }) => {
     expect(size).toEqual(SIZES[id]);
     expect(expectedRoomShapeSize(id)).toEqual(SIZES[id]);
     expect(expectedGridSize(id)).toEqual(SIZES[id]);
@@ -97,8 +93,7 @@ describe('Formas de sala del editor', () => {
   });
 
   it.each(ROOM_SHAPE_SPECS)('applyShape regenera $id con puertas sobre el borde', ({ id, size }) => {
-    const editor = applyShape(createEditorState(normalTemplate), id);
-    const template = editor.template;
+    const template = reshapeTemplate(normalTemplate, id);
     expect(template.shape).toBe(id);
     expect(template.size).toEqual(SIZES[id]);
     expect(template.grid).toEqual(buildShapeGrid(id));
@@ -117,7 +112,7 @@ describe('Formas de sala del editor', () => {
   });
 
   it('rechaza muros internos aunque el Flood Fill funcione', () => {
-    const template = withDoors(applyShape(createEditorState(normalTemplate), '1x1').template);
+    const template = withDoors(reshapeTemplate(normalTemplate, '1x1'));
     expect(validateRoomTemplate(template).ok).toBe(true);
 
     const grid = [...template.grid];
@@ -130,7 +125,7 @@ describe('Formas de sala del editor', () => {
   });
 
   it('no cuenta el cuadrante recortado de L como muro interno', () => {
-    const template = withDoors(applyShape(createEditorState(normalTemplate), 'L').template);
+    const template = withDoors(reshapeTemplate(normalTemplate, 'L'));
     expect(template.grid[16]?.slice(14)).toBe('#'.repeat(15));
     expect(validateRoomTemplate(template)).toEqual({ ok: true, errors: [] });
   });

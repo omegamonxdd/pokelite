@@ -1,7 +1,7 @@
 import type { RoomShape, RoomSize } from '@back/core/rooms/types';
 
 /**
- * Única fuente de verdad de las formas que ofrece el editor.
+ * Única fuente de verdad de las formas de sala.
  *
  * Los IDs `2x1` y `1x2` son los que usa `DungeonRoomShape` para las salas
  * lineales: en la UI se muestran como «lineal H» y «lineal V» respectivamente.
@@ -41,7 +41,7 @@ export function expectedRoomShapeSize(shape: RoomShape): RoomSize {
 /**
  * Contrato de las plantillas: las formas multi-celda pueden venir en el bloque
  * base 15x9 (la vista reparte entidades y puertas por bandas) o ya con el
- * tamaño completo de la forma, que es lo que guarda el editor. Las formas
+ * tamaño completo de la forma, que es el que se guarda en `content/rooms`. Las formas
  * pequeñas y 1x1 solo admiten su tamaño exacto.
  */
 export function allowedTemplateSizes(shape: RoomShape): readonly RoomSize[] {

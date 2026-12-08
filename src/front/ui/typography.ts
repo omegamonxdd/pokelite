@@ -67,7 +67,7 @@ export const FONT_DEFINITIONS: Readonly<Record<FontRole, FontDefinition>> = Obje
   },
 });
 
-/** Alias CSS de un rol, útil para los `Text` de Phaser del editor/playtest. */
+/** Alias CSS de un rol, útil para los `Text` de Phaser sin atlas. */
 export function fontFamily(role: FontRole): string {
   return FONT_DEFINITIONS[role].family;
 }

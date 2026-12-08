@@ -167,7 +167,7 @@ function sealDoors(doors: RoomDoorMask, connections?: ReadonlySet<string>): Room
   return sealed;
 }
 
-/** Tamaño fijo de las formas, compartido con el editor. */
+/** Tamaño fijo de las formas, compartido con la vista y el generador. */
 export function expectedGridSize(shape: RoomShape): RoomSize {
   return expectedRoomShapeSize(shape);
 }

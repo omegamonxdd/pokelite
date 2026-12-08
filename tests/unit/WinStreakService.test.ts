@@ -22,7 +22,7 @@ describe('WinStreakService', () => {
 
   it('sanea datos corruptos', () => {
     const storage = memoryStorage();
-    storage.setItem('pokeisaac.winStreak', 'no-numero');
+    storage.setItem('pokelite.winStreak', 'no-numero');
     expect(new WinStreakService(storage).get()).toBe(0);
   });
 });

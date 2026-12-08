@@ -57,12 +57,12 @@ describe('SettingsService (Fases 8 y 10)', () => {
     expect(service.toggleExtraHud().extraHud).toBe(false);
     expect(service.toggleExtraHud().extraHud).toBe(true);
 
-    expect(JSON.parse(storage.getItem('pokeisaac.settings') ?? '{}')).toEqual(DEFAULT_SETTINGS);
+    expect(JSON.parse(storage.getItem('pokelite.settings') ?? '{}')).toEqual(DEFAULT_SETTINGS);
   });
 
   it('migra guardados antiguos que solo tenían activeCam', () => {
     const storage = memoryStorage();
-    storage.setItem('pokeisaac.settings', '{"activeCam":true}');
+    storage.setItem('pokelite.settings', '{"activeCam":true}');
     expect(new SettingsService(storage).read()).toEqual({
       activeCam: true,
       foundHud: false,
@@ -73,13 +73,13 @@ describe('SettingsService (Fases 8 y 10)', () => {
 
   it('ignora JSON corrupto, valores que no son booleanos y arrays', () => {
     const storage = memoryStorage();
-    storage.setItem('pokeisaac.settings', '{ roto');
+    storage.setItem('pokelite.settings', '{ roto');
     expect(new SettingsService(storage).read()).toEqual(DEFAULT_SETTINGS);
 
-    storage.setItem('pokeisaac.settings', '{"activeCam":"si","foundHud":1}');
+    storage.setItem('pokelite.settings', '{"activeCam":"si","foundHud":1}');
     expect(new SettingsService(storage).read()).toEqual(DEFAULT_SETTINGS);
 
-    storage.setItem('pokeisaac.settings', '[]');
+    storage.setItem('pokelite.settings', '[]');
     expect(new SettingsService(storage).read()).toEqual(DEFAULT_SETTINGS);
   });
 
@@ -94,7 +94,7 @@ describe('SettingsService (Fases 8 y 10)', () => {
 
     expect(service.readCached()).toBe(cached);
     storage.setItem(
-      'pokeisaac.settings',
+      'pokelite.settings',
       JSON.stringify({ ...DEFAULT_SETTINGS, foundHud: true }),
     );
     expect(service.readCached()).toBe(cached);
@@ -104,7 +104,7 @@ describe('SettingsService (Fases 8 y 10)', () => {
     expect(service.readCached().foundHud).toBe(true);
 
     storage.setItem(
-      'pokeisaac.settings',
+      'pokelite.settings',
       JSON.stringify({ ...DEFAULT_SETTINGS, foundHud: false }),
     );
     expect(service.readCached().foundHud).toBe(true);

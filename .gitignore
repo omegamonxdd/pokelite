@@ -5,3 +5,6 @@ coverage/
 *.log
 .DS_Store
 Thumbs.db
+
+# Herramienta local de edición de salas: nunca se publica.
+/editor/

@@ -25,7 +25,7 @@ import {
 import type { ResolvedRoomEntity } from '@back/core/rooms/RoomInstance';
 import { canonicalDoorSlots } from '@back/core/rooms/doorSlots';
 import type { DoorDirection, RoomShape, RoomTemplate } from '@back/core/rooms/types';
-import { applyShape, createEditorState } from '@tools/editor/editorState';
+import { reshapeTemplate } from '../helpers/roomShapeTemplates';
 import { GAME_HEIGHT, GAME_WIDTH } from '@back/config/constants';
 
 const normalTemplate = normal as unknown as RoomTemplate;
@@ -221,11 +221,10 @@ describe('RoomView (Fase 5)', () => {
     expect(indices('thinV')).toEqual({ up: [2], down: [[2, null]], left: [], right: [] });
   });
 
-  it('applyShape conserva abierta/cerrada la ranura de la misma posición', () => {
-    let editor = createEditorState(normalTemplate);
-    editor = applyShape(editor, '2x2');
-    editor = applyShape(editor, '1x1');
-    expect(editor.template.doors.up).toEqual([{ index: 7, allowed: true }]);
+  it('cambiar de forma conserva abierta/cerrada la ranura de la misma posición', () => {
+    let template = reshapeTemplate(normalTemplate, '2x2');
+    template = reshapeTemplate(template, '1x1');
+    expect(template.doors.up).toEqual([{ index: 7, allowed: true }]);
   });
 
   it('asigna una banda distinta a cada puerta de la misma pared', () => {

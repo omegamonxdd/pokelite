@@ -39,7 +39,7 @@ export type DungeonDirection = 'up' | 'down' | 'left' | 'right';
 /**
  * Subconjunto de `RoomShape` que el generador puede colocar en el mapa.
  * `2x1` es la sala «lineal H» (30x9) y `1x2` la «lineal V» (15x18); los tamaños
- * fijos de las siete formas del editor están en `rooms/roomShapes.ts`.
+ * fijos de las siete formas están en `rooms/roomShapes.ts`.
  */
 export type DungeonRoomShape = '1x1' | '2x1' | '1x2' | '2x2' | 'L';
 export type SpecialRoomType =

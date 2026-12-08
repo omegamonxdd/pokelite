@@ -1,11 +1,10 @@
 export const GAME_WIDTH = 640;
 export const GAME_HEIGHT = 360;
 
-export const SAVE_KEY = 'pokeisaac.save';
+export const SAVE_KEY = 'pokelite.save';
 export const SAVE_VERSION = 1;
-export const UNLOCKS_CACHE_KEY = 'pokeisaac.unlocks';
-export const PLAYTEST_TEMPLATE_KEY = 'pokeisaac.playtest.template';
-export const SETTINGS_KEY = 'pokeisaac.settings';
+export const UNLOCKS_CACHE_KEY = 'pokelite.unlocks';
+export const SETTINGS_KEY = 'pokelite.settings';
 
 /** Desplazamiento máximo de la cámara hacia delante al disparar en salas grandes. */
 export const ACTIVE_CAM_LEAD_PX = 72;

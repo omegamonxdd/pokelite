@@ -1,6 +1,6 @@
 import { defaultStorage, type StorageLike } from '@back/services/SaveService';
 
-const STREAK_KEY = 'pokeisaac.winStreak';
+const STREAK_KEY = 'pokelite.winStreak';
 
 /** Racha de victorias consecutivas de la cuenta, persistida de forma defensiva. */
 export class WinStreakService {

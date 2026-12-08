@@ -184,7 +184,7 @@ export function drawMenuPanel(
 export function createLogo(
   scene: Phaser.Scene,
   y: number,
-  text = 'POKEISAAC',
+  text = 'POKELITE',
   size = 54,
 ): PixelLabel {
   return new PixelLabel(scene, GAME_WIDTH / 2, y, text, {
